@@ -182,6 +182,7 @@
   const ANDROID_APK_URL = 'https://github.com/Oresonlig/Resistance/releases/latest/download/thechain.apk';
   const WARN_TEXT = 'Signs you out on every device, including The Chain app.';
   let acctEl = null;
+  let acctObserver = null;
 
   // ---------- 4b. Profil: visningsnamn + profilbild (3.105.0) ----------
   // Lagras på public.profiles (display_name + avatar), skrivs via RPC set_profile (MK1\SQL_PROFILE.sql).
@@ -423,6 +424,15 @@
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menu.hidden) { account(false); btn.focus(); } });
     document.body.append(el);
     acctEl = el;
+    // Helskärmsöverlägg (Basketly/EvoSuite) läggs i body EFTER ikonen och har samma z-index (max) → de täckte
+    // ikonen (3.105.0). Håll ikonen sist i body: vid varje tillägg flyttas den ned igen.
+    if (!acctObserver) {
+      acctObserver = new MutationObserver(() => {
+        const last = document.body.lastElementChild;
+        if (acctEl && last !== acctEl && last.id !== 'tc-prof') document.body.append(acctEl);
+      });
+      acctObserver.observe(document.body, { childList: true });
+    }
     acctEmail = email;
     profile = readProfileCache(email) || { name: '', avatar: null };
     paintAccount();
