@@ -13,10 +13,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=Cormorant+Garamond:ital,wght@1,500&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="/landing.css?v=3.100.3">
+<link rel="stylesheet" href="/landing.css?v=3.103.0">
 <script defer src="/vendor/supabase.js"></script>
-<script defer src="/site.js?v=3.102.1"></script>
-<script defer src="/landing.js?v=3.100.3"></script>
+<script defer src="/site.js?v=3.103.0"></script>
+<script defer src="/landing.js?v=3.103.0"></script>
 </head>
 <body>
 <div class="tc" id="tc" data-screen="landing" data-auth="out">
@@ -172,6 +172,17 @@
         <button type="button" class="tc-submit" data-action="request">Request access</button>
         <button type="button" class="tc-ghost tc-wide" data-action="go-first">Go to <span data-bind="first">Training</span> instead</button>
         <p class="tc-card-sub tc-sent" role="status">Your email app opened with a request. Send it and we'll get back to you.</p>
+      </div>
+
+      <!-- 3.103.0: get the app — after sign-in on a phone (landing.js). Android = download, iPhone = Android only -->
+      <div class="tc-card tc-getapp" data-os="android">
+        <span class="tc-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg></span>
+        <h2 class="tc-card-title tc-only-android">Get The Chain for Android</h2>
+        <h2 class="tc-card-title tc-only-ios">The Chain app is Android only</h2>
+        <p class="tc-card-sub tc-only-android">Training lives in The Chain app. Install it on this phone and sign in there with the same account.</p>
+        <p class="tc-card-sub tc-only-ios">There's no iPhone version of The Chain app. The download is for Android phones only.</p>
+        <a class="tc-submit tc-only-android" id="getapp-link" href="#">Download for Android</a>
+        <button type="button" class="tc-ghost tc-wide" data-action="getapp-continue">Continue to <span data-bind="name">Training</span></button>
       </div>
     </div>
   </main>

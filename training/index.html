@@ -4311,6 +4311,10 @@ body.theme-cosmic-horror .set-logged-indicator{
                 <button id="btn-signup" class="cl-btn cl-btn--ghost">Sign Up</button>
               </div>
               <div id="auth-message"></div>
+              <!-- 3.103.0 — killswitch: tydlig nedladdning (bara Android-webbläsare), se enterMovedToApp -->
+              <div class="cl-btns" id="auth-moved-apk-row" style="display:none;">
+                <a id="auth-moved-apk" class="cl-btn cl-btn--primary" href="#" style="text-align:center;text-decoration:none;">Download for Android</a>
+              </div>
             </div>
 
             <div class="cl-foot auth-footer">
@@ -4556,6 +4560,8 @@ function authMsg(text, kind){
   if(!el) return;
   el.textContent = text || '';
   el.className = kind === 'error' ? 'error' : kind === 'success' ? 'success' : '';
+  // 3.103.0 — killswitch-knappen hör bara till killswitch-meddelandet
+  const apk = document.getElementById('auth-moved-apk-row'); if(apk) apk.style.display = 'none';
 }
 
 // Handle a session (whether new or existing)
@@ -4671,7 +4677,13 @@ async function enterMovedToApp(){
   await clearSiteCaches();
   try{ await window.sb.auth.signOut({ scope:'local' }); }catch(e){}
   showAuthScreen();
-  authMsg('This account has moved to The Chain app. Log in there to keep training.', 'error');
+  if(showAndroidDownload()){
+    authMsg('This account has moved to The Chain app. Install it and log in there to keep training.', 'error');
+    document.getElementById('auth-moved-apk').href = ANDROID_APK_URL;
+    document.getElementById('auth-moved-apk-row').style.display = 'flex';
+  } else {
+    authMsg('This account has moved to The Chain app (Android only). Log in there to keep training.', 'error');
+  }
 }
 
 // Clean up old localStorage keys from before auth migration
@@ -5038,7 +5050,9 @@ async function logoutUser(){
   // först efter omstart). Lita inte på onAuthStateChange för att rita om: vänta
   // (max 4 s) på signOut och ladda startsidan. Den ser då en färsk, utloggad sida.
   try{
-    await Promise.race([window.sb.auth.signOut(), new Promise(r => setTimeout(r, 4000))]);
+    // 3.103.0 — scope:'local': loggar bara ut den här webbläsaren. Default ('global')
+    // återkallade ALLA sessioner, även MK2-appens (Niklas 2026-12-01).
+    await Promise.race([window.sb.auth.signOut({ scope:'local' }), new Promise(r => setTimeout(r, 4000))]);
   }catch(e){ console.warn('[auth] signOut:', e); }
   location.replace('/');
 }
@@ -5308,7 +5322,7 @@ function getSessionName(passId){
 
 // ── APP VERSION ──────────────────────────────────────────────
 // Bump on substantive changes. Used for debugging + future migrations.
-const APP_VERSION = '3.102.1';
+const APP_VERSION = '3.103.0';
 // Track time when last successful cloud sync completed (read), and
 // time of last successful push (write). Used in Data view sync status.
 let lastSyncRead = 0;

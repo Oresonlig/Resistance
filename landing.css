@@ -196,7 +196,12 @@ a.tc-back { display: inline-flex; align-items: center; }   /* 3.97.0: länk-vari
 /* 3.97.0: tre kort (signin / noaccess / checkmail) — bara gate-lägets kort syns */
 .tc-gate:not([data-gate="signin"]) .tc-signin,
 .tc-gate:not([data-gate="noaccess"]) .tc-noaccess,
-.tc-gate:not([data-gate="checkmail"]) .tc-checkmail { display: none; }
+.tc-gate:not([data-gate="checkmail"]) .tc-checkmail,
+.tc-gate:not([data-gate="getapp"]) .tc-getapp { display: none; }
+/* 3.103.0: get-the-app-kortet — Android visar nedladdning, iPhone bara "Android only" */
+.tc-getapp[data-os="android"] .tc-only-ios,
+.tc-getapp[data-os="ios"] .tc-only-android { display: none; }
+a.tc-submit { text-decoration: none; }
 
 .tc-google { height: 48px; border: 0; border-radius: 12px; background: var(--text); color: #141414 !important; font-size: 15px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 12px; }
 .tc-google svg { width: 18px; height: 18px; stroke: none; }

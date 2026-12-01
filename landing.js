@@ -16,6 +16,17 @@
   const DEFAULT_OPEN = null;              // desktop: null = three equal panels; or 'training'
   const MOBILE_DEFAULT_OPEN = 'training'; // phone: one band open so the Enter button is visible without a tap
   const HOVER_PREVIEW = false;            // desktop hover-to-open; click always works on its own
+  // 3.103.0: get-the-app-kortet efter inloggning på mobil (Niklas 2026-12-01: alla mobiler,
+  // iPhone får "Android only"). Samma adress som ANDROID_APK_URL i /training/ — bron lägger
+  // varje stable som android-v2.0.N (--latest) i Resistance-repot. Räknas inte mot API-kvoten.
+  const ANDROID_APK_URL = 'https://github.com/Oresonlig/Resistance/releases/latest/download/thechain.apk';
+  const phoneOS = (() => {
+    const ua = navigator.userAgent;
+    if (/Android/i.test(ua)) return 'android';
+    // iPadOS 13+ utger sig för att vara Mac — touchpunkter avslöjar den
+    if (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'ios';
+    return null;
+  })();
   const DEMO_EMAIL = 'niklgron@gmail.com'; // 3.100.0: vem som ser Demo-länken
 
   // ?enter=<sektion>: sektionssidan skickade hit (utloggad eller utan åtkomst).
@@ -119,6 +130,14 @@
     showGate(key, 'noaccess');
   }
 
+  // 3.103.0: efter lyckad lösenordsinloggning på en telefon. Continue → sektionen som vanligt.
+  function showGetApp() {
+    const card = $('.tc-getapp');
+    card.dataset.os = phoneOS;
+    $('#getapp-link').href = ANDROID_APK_URL;
+    set({ gate: 'getapp' });
+  }
+
   function home() { set({ screen: 'landing', status: 'idle', msg: null }); }
 
   function setMode(mode) {
@@ -162,6 +181,7 @@
       case 'to-signup': e.preventDefault(); setMode('signup'); break;
       case 'to-signin': e.preventDefault(); setMode('signin'); break;
       case 'go-first': goSection(firstAccessible()); break;
+      case 'getapp-continue': goSection(state.section); break;
       case 'request': {
         const key = panelKey || state.section;
         Auth.requestAccess(key, state.user && state.user.email);
@@ -211,8 +231,9 @@
       const user = await Auth.signInWithPassword(email, password);
       const access = await Auth.getAccess();
       set({ user, access, status: 'idle' });
-      if (has(state.section)) goSection(state.section);
-      else set({ gate: 'noaccess' });
+      if (!has(state.section)) set({ gate: 'noaccess' });
+      else if (phoneOS) showGetApp();
+      else goSection(state.section);
     } catch (err) {
       if (err.kind === 'email_not_confirmed') {
         set({ status: 'idle', msg: { kind: 'err', text: 'Confirm your email first. The link is in your inbox.' } });

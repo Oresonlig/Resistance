@@ -108,8 +108,10 @@
       if (error) fail(error);
     },
 
-    /** 3.102.1: rensar lokala sektionscachar FÖRE utloggningen (delade datorer). */
-    async signOut() { await clearLocalCaches(); await sb.auth.signOut(); },
+    /** 3.102.1: rensar lokala sektionscachar FÖRE utloggningen (delade datorer).
+     *  3.103.0: scope 'local' — bara den här webbläsaren. Default ('global') återkallade
+     *  ALLA kontots sessioner, även MK2-appens (Niklas 2026-12-01). */
+    async signOut() { await clearLocalCaches(); await sb.auth.signOut({ scope: 'local' }); },
 
     /** Sektioner användaren får gå in i. Server-side: my_sections() (security definer,
      *  läser sections.open_to_all + section_access). Fel/saknad funktion → bara Training,
