@@ -8,7 +8,7 @@
 (() => {
   'use strict';
   if (!window.TC) return;
-  const { sb, Auth } = window.TC;
+  const { sb } = window.TC;
 
   // Nedladdningen visas bara i en Windows-webbläsare. Filen måste finnas i bucketen
   // (EvoSuite.exe). Stäng = sätt false.
@@ -25,8 +25,8 @@
 
   // Listans språk följer appens egen inställning; storage-händelsen kommer när det byts i iframen.
   const TEXTS = {
-    sv: { download: 'Ladda ner för Windows', fetching: 'Hämtar…', failed: 'Kunde inte hämta filen', home: 'Back to main', signOut: 'Logga ut', loading: 'Laddar EvoSuite…', loadFailed: 'EvoSuite kunde inte laddas. Prova att ladda om sidan.' },
-    en: { download: 'Download for Windows', fetching: 'Downloading…', failed: 'Could not get the file', home: 'Back to main', signOut: 'Log out', loading: 'Loading EvoSuite…', loadFailed: 'EvoSuite could not be loaded. Try reloading the page.' },
+    sv: { download: 'Ladda ner för Windows', fetching: 'Hämtar…', failed: 'Kunde inte hämta filen', home: 'Back to main', loading: 'Laddar EvoSuite…', loadFailed: 'EvoSuite kunde inte laddas. Prova att ladda om sidan.' },
+    en: { download: 'Download for Windows', fetching: 'Downloading…', failed: 'Could not get the file', home: 'Back to main', loading: 'Loading EvoSuite…', loadFailed: 'EvoSuite could not be loaded. Try reloading the page.' },
   };
   const text = () => TEXTS[localStorage.getItem('evosuite-lang') === 'en' ? 'en' : 'sv'];
 
@@ -48,11 +48,9 @@
     let download = null;
     let downloadState = 'download';
     const home = mkButton();
-    const signOut = mkButton();
     const paint = () => {
       const t = text();
       home.textContent = t.home;
-      signOut.textContent = t.signOut;
       if (download) download.textContent = t[downloadState];
       status.textContent = t[statusState];
     };
@@ -82,12 +80,8 @@
       bar.append(download);
     }
     home.onclick = () => { location.href = '/'; };
-    signOut.onclick = async () => {
-      try { await Promise.race([Auth.signOut(), new Promise((r) => setTimeout(r, 4000))]); }
-      catch (e) { console.warn('[evosuite] signOut:', e); }
-      location.href = '/';
-    };
-    bar.append(home, signOut);
+    // 3.104.0: utloggning bor i Account-ikonen (site.js) uppe till höger, inte i listen.
+    bar.append(home);
     paint();
     root.append(status, bar);
     document.body.appendChild(root);

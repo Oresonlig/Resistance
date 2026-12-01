@@ -5,8 +5,9 @@
      Läs: has_section_access('diet'). Skriv: bara basketly-uploader, låst till filnamnet
      (+ img/dish|bg/*.webp sedan Basketlys 04_images.sql).
    - Bundlen körs i en blob-iframe (samma origin) och använder window.parent.TC.sb
-     (supabase-js v2). Den anropar ALDRIG signOut — utloggning sker i listen här.
-   - Listen: [Back to main] [Log out], fasta engelska texter.
+     (supabase-js v2). Den anropar ALDRIG signOut — utloggning sker i Account-ikonen (3.104.0).
+   - Listen: [Back to main], fast engelsk text. Account-ikonen (site.js) ligger fast uppe till höger
+     ovanför bundlen; Basketly lämnar plats åt den. window.parent.TC.account() öppnar menyn.
    Ändring av filnamn/bucket/TC-API = kontraktsändring → meddela Basketly-sessionen.
 
    3.102.0 (Niklas "kör" 2026-11-27):
@@ -21,11 +22,11 @@
 (() => {
   'use strict';
   if (!window.TC) return;
-  const { sb, Auth } = window.TC;
+  const { sb } = window.TC;
 
   const BUCKET = 'basketly';
   const FILE = 'basketly.html';
-  const TEXT = { home: 'Back to main', signOut: 'Log out', loading: 'Loading Basketly…',
+  const TEXT = { home: 'Back to main', loading: 'Loading Basketly…',
     loadFailed: 'Basketly could not be loaded. Try reloading the page.' };
 
   // ---------- cache (IndexedDB) ----------
@@ -127,15 +128,9 @@
     const mkButton = (label) => { const b = document.createElement('button'); b.type = 'button'; b.style.cssText = barButton; b.textContent = label; return b; };
 
     const home = mkButton(TEXT.home);
-    const signOut = mkButton(TEXT.signOut);
     home.onclick = () => { location.href = '/'; };
-    signOut.onclick = async () => {
-      // Auth.signOut (site.js) raderar 'tc-basketly-cache' före utloggningen.
-      try { await Promise.race([Auth.signOut(), new Promise((r) => setTimeout(r, 4000))]); }
-      catch (e) { console.warn('[basketly] signOut:', e); }
-      location.href = '/';
-    };
-    bar.append(home, signOut);
+    // 3.104.0: utloggning bor i Account-ikonen (site.js) uppe till höger, inte i listen.
+    bar.append(home);
 
     const frame = document.createElement('iframe');
     frame.title = 'Basketly';

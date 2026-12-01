@@ -19,18 +19,11 @@
     if (!access.includes(key)) return back();
 
     document.querySelectorAll('[data-bind="email"]').forEach((el) => { el.textContent = user.email; });
-    document.querySelectorAll('[data-bind="initial"]').forEach((el) => { el.textContent = user.email.charAt(0).toUpperCase(); });
+    window.TC.mountAccount(user.email);   // 3.104.0: Account-ikonen uppe till höger
     document.querySelectorAll('[data-bind="desc"]').forEach((el) => { el.textContent = SECTIONS[key].desc; });
     root.removeAttribute('data-checking');
     seedParticles();
     // 3.98.0: sidans egen kod (t.ex. /evosuite/evosuite.js) startar först när åtkomsten är bekräftad.
     window.dispatchEvent(new CustomEvent('tc:ready', { detail: { email: user.email } }));
   })();
-
-  root.addEventListener('click', async (e) => {
-    const el = e.target.closest('[data-action="sign-out"]');
-    if (!el) return;
-    await Auth.signOut();
-    location.href = '/';
-  });
 })();

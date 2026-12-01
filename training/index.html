@@ -4361,7 +4361,7 @@ body.theme-cosmic-horror .set-logged-indicator{
       <div class="header-user">Training as <strong id="headerUser"></strong></div>
       <div class="header-btn-row">
         <button class="header-logout" onclick="returnToMain()">Back to main</button>
-        <button class="header-logout" onclick="logoutUser()">Log out</button>
+        <button class="header-logout" onclick="toggleAccountMenu(this)" aria-haspopup="menu">Account</button>
       </div>
       <div class="header-sync" title="Tap for sync details" style="cursor:pointer;" onclick="_settingsPage='data';showView('data', document.querySelector('nav button:nth-child(4)'));">
         <div class="header-version">v<span id="headerVersion">—</span></div>
@@ -5057,6 +5057,41 @@ async function logoutUser(){
   location.replace('/');
 }
 
+// 3.104.0 — "Log out everywhere": återkallar ALLA kontots sessioner (webben + MK2-appen).
+// Nätfel = sessionen är kvar → säg det, låtsas inte att allt är utloggat.
+async function logoutEverywhere(){
+  if(!window.sb) return;
+  const ok = await askModalConfirm('Log out everywhere?', 'Signs you out on every device, including The Chain app.', {confirmLabel:'Log out everywhere'});
+  if(!ok) return;
+  let res = null;
+  try{ res = await Promise.race([window.sb.auth.signOut({ scope:'global' }), new Promise(r => setTimeout(() => r({ error:new Error('timeout') }), 8000))]); }
+  catch(e){ res = { error:e }; }
+  if(res && res.error){ showToast("Couldn't reach the server, so you're still signed in everywhere. Try again.", 6000); return; }
+  await clearSiteCaches();
+  location.replace('/');
+}
+// 3.104.0 — Account-menyn i headern (ersätter den lösa Log out-knappen): Log out + Log out everywhere.
+function toggleAccountMenu(btn){
+  const old = document.getElementById('accountMenu');
+  if(old){ old.remove(); return; }
+  const r = btn.getBoundingClientRect();
+  const m = document.createElement('div');
+  m.id = 'accountMenu';
+  m.style.cssText = 'position:fixed;z-index:9999;top:'+Math.round(r.bottom+6)+'px;right:'+Math.max(8, Math.round(window.innerWidth-r.right))+'px;width:230px;padding:8px;border-radius:14px;background:rgba(14,13,12,.96);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16),0 20px 50px -10px rgba(0,0,0,.8);display:flex;flex-direction:column;gap:2px;';
+  const mk = (label, fn) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = label;
+    b.style.cssText = 'height:44px;border:0;border-radius:10px;background:none;color:#f2eee6;font:inherit;font-size:14px;text-align:left;padding:0 12px;cursor:pointer;';
+    b.onclick = () => { m.remove(); fn(); };
+    return b;
+  };
+  m.append(mk('Log out', logoutUser), mk('Log out everywhere', logoutEverywhere));
+  document.body.append(m);
+  setTimeout(() => document.addEventListener('pointerdown', function close(e){
+    if(!m.contains(e.target)){ m.remove(); document.removeEventListener('pointerdown', close); }
+  }), 0);
+}
+
 // 3.97.2 — tillbaka till startsidan (Training · Diet · Misc) UTAN att logga ut.
 function returnToMain(){
   try{ captureAllDraftInputs(); save(); }catch(e){ console.warn('[nav] save före Back to main:', e); }
@@ -5322,7 +5357,7 @@ function getSessionName(passId){
 
 // ── APP VERSION ──────────────────────────────────────────────
 // Bump on substantive changes. Used for debugging + future migrations.
-const APP_VERSION = '3.103.0';
+const APP_VERSION = '3.104.0';
 // Track time when last successful cloud sync completed (read), and
 // time of last successful push (write). Used in Data view sync status.
 let lastSyncRead = 0;

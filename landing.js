@@ -60,15 +60,16 @@
   const bind = (key, val, scope = document) => $$(`[data-bind="${key}"]`, scope).forEach((el) => { el.textContent = val; });
 
   // ---------- render ----------
+  let acctFor = null;
   function render() {
     const signedIn = !!state.user;
     root.dataset.auth = signedIn ? 'in' : 'out';
     root.dataset.screen = state.screen;
 
-    if (signedIn) {
-      bind('email', state.user.email);
-      bind('initial', state.user.email.charAt(0).toUpperCase());
-    }
+    if (signedIn) bind('email', state.user.email);
+    // 3.104.0: Account-ikonen (site.js) — monteras en gång per inloggad e-post, så att menyn inte stängs vid varje render
+    if (signedIn && acctFor !== state.user.email) { window.TC.mountAccount(state.user.email); acctFor = state.user.email; }
+    else if (!signedIn && acctFor) { window.TC.unmountAccount(); acctFor = null; }
     // 3.100.0: Demo-länken (/demo/) bara för admin-kontot. Samma adress som ADMIN_EMAIL i /training/.
     $('.tc-demo').hidden = !(signedIn && state.user.email.toLowerCase() === DEMO_EMAIL);
 
@@ -157,10 +158,6 @@
       case 'open':    set({ open: panelKey }); break;
       case 'enter':   enter(panelKey); break;
       case 'home':    e.preventDefault(); home(); break;
-      case 'sign-out':
-        await Auth.signOut();
-        set({ user: null, access: [], screen: 'landing', status: 'idle', msg: null });
-        break;
       case 'google':
         try { await Auth.signInWithGoogle(SECTIONS[state.section].href); }
         catch (err) { set({ status: 'net' }); }

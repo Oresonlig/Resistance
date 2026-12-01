@@ -113,6 +113,13 @@
      *  ALLA kontots sessioner, även MK2-appens (Niklas 2026-12-01). */
     async signOut() { await clearLocalCaches(); await sb.auth.signOut({ scope: 'local' }); },
 
+    /** 3.104.0: "Sign out everywhere" — återkallar alla kontots sessioner (webben + MK2-appen). */
+    async signOutEverywhere() {
+      const { error } = await sb.auth.signOut({ scope: 'global' });
+      if (error) throw error;      // nätfel: sessionen är KVAR — säg det, låtsas inte att allt är utloggat
+      await clearLocalCaches();
+    },
+
     /** Sektioner användaren får gå in i. Server-side: my_sections() (security definer,
      *  läser sections.open_to_all + section_access). Fel/saknad funktion → bara Training,
      *  som är öppen för alla konton. Spärren för sektionens DATA är RLS, inte detta. */
@@ -166,5 +173,92 @@
   mqMobile.addEventListener('change', seedParticles);
   reduce.addEventListener('change', seedParticles);
 
-  window.TC = { sb, Auth, SECTIONS, seedParticles, mqMobile };
+  // ---------- 4. Account-ikonen (3.104.0) ----------
+  // Fast uppe till höger på alla hemsidans sidor (Niklas 2026-12-01): e-post, Android-appen
+  // (bara Android-webbläsare), Sign out (den här webbläsaren) och Sign out everywhere (alla
+  // enheter, även MK2-appen). Sitter i body ovanför Basketlys helskärmsiframe; Basketly lämnar
+  // utrymme åt den. TC.account() öppnar menyn (kontrakt mot Basketly).
+  const ANDROID_APK_URL = 'https://github.com/Oresonlig/Resistance/releases/latest/download/thechain.apk';
+  const WARN_TEXT = 'Signs you out on every device, including The Chain app.';
+  let acctEl = null;
+
+  function account(open) {
+    if (!acctEl) return;
+    const btn = acctEl.querySelector('.tc-acct-btn'), menu = acctEl.querySelector('.tc-acct-menu');
+    const show = open !== false && menu.hidden;
+    menu.hidden = !show;
+    btn.setAttribute('aria-expanded', String(show));
+    if (!show) acctEl.querySelector('.tc-acct-confirm').hidden = true;
+    else acctEl.querySelector('.tc-acct-item').focus();
+  }
+
+  function mountAccount(email) {
+    if (acctEl) acctEl.remove();
+    const el = document.createElement('div');
+    el.className = 'tc-account';
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'tc-acct-btn';
+    btn.setAttribute('aria-label', 'Account'); btn.setAttribute('aria-haspopup', 'menu'); btn.setAttribute('aria-expanded', 'false');
+    const av = document.createElement('span');
+    av.className = 'tc-avatar'; av.setAttribute('aria-hidden', 'true'); av.textContent = email.charAt(0).toUpperCase();
+    btn.append(av);
+
+    const menu = document.createElement('div');
+    menu.className = 'tc-acct-menu'; menu.hidden = true; menu.setAttribute('role', 'menu');
+    const who = document.createElement('p');
+    who.className = 'tc-acct-who'; who.textContent = email;
+    menu.append(who);
+    const item = (tag, label, attrs) => {
+      const n = document.createElement(tag);
+      n.className = 'tc-acct-item'; n.setAttribute('role', 'menuitem'); n.textContent = label;
+      if (tag === 'button') n.type = 'button';
+      Object.entries(attrs || {}).forEach(([k, v]) => n.setAttribute(k, v));
+      return n;
+    };
+    if (/Android/i.test(navigator.userAgent) && !/TheChainShell\//.test(navigator.userAgent)) {
+      menu.append(item('a', 'Get the Android app', { href: ANDROID_APK_URL }));
+    }
+    menu.append(item('button', 'Sign out', { 'data-acct': 'out' }), item('button', 'Sign out everywhere', { 'data-acct': 'ask' }));
+    const confirm = document.createElement('div');
+    confirm.className = 'tc-acct-confirm'; confirm.hidden = true;
+    const warn = document.createElement('p');
+    warn.textContent = WARN_TEXT;
+    const yes = document.createElement('button');
+    yes.type = 'button'; yes.className = 'tc-acct-danger'; yes.dataset.acct = 'all'; yes.textContent = 'Sign out everywhere';
+    const no = item('button', 'Cancel', { 'data-acct': 'cancel' });
+    confirm.append(warn, yes, no);
+    menu.append(confirm);
+    el.append(btn, menu);
+
+    el.addEventListener('click', async (e) => {
+      if (e.target.closest('.tc-acct-btn')) return account();
+      const a = e.target.closest('[data-acct]');
+      if (!a) return;
+      const act = a.dataset.acct;
+      if (act === 'ask') { warn.textContent = WARN_TEXT; confirm.hidden = false; yes.focus(); }
+      else if (act === 'cancel') { confirm.hidden = true; }
+      else if (act === 'out' || act === 'all') {
+        a.disabled = true;
+        if (act === 'all') {
+          try { await Promise.race([Auth.signOutEverywhere(), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 8000))]); }
+          catch (err) {
+            a.disabled = false;
+            warn.textContent = "Couldn't reach the server, so you're still signed in everywhere. Check your connection and try again.";
+            return;
+          }
+        } else {
+          try { await Promise.race([Auth.signOut(), new Promise((r) => setTimeout(r, 4000))]); }
+          catch (err) { console.warn('[account] signOut:', err); }
+        }
+        location.href = '/';
+      }
+    });
+    document.addEventListener('pointerdown', (e) => { if (!menu.hidden && !el.contains(e.target)) account(false); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menu.hidden) { account(false); btn.focus(); } });
+    document.body.append(el);
+    acctEl = el;
+  }
+  function unmountAccount() { if (acctEl) { acctEl.remove(); acctEl = null; } }
+
+  window.TC = { sb, Auth, SECTIONS, seedParticles, mqMobile, account, mountAccount, unmountAccount };
 })();
