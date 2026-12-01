@@ -184,6 +184,19 @@
   let acctEl = null;
   let acctObserver = null;
 
+  // Helskärmsiframen (Basketly/EvoSuite) ritar sin egen lodräta scrollbar längst till höger; ikonen ska ligga
+  // innanför den. Blob-iframen är same-origin → bredden är mätbar (0 på mobil/overlay-scrollbars).
+  function fitAccount() {
+    if (!acctEl) return;
+    let sb = 0;
+    try {
+      const f = document.querySelector('#basketly-root iframe, #evosuite-root iframe');
+      const d = f && f.contentDocument && f.contentDocument.documentElement;
+      if (d) sb = Math.max(0, f.offsetWidth - d.clientWidth);
+    } catch (e) { /* ej åtkomlig → 0 */ }
+    acctEl.style.setProperty('--tc-sb', sb + 'px');
+  }
+
   // ---------- 4b. Profil: visningsnamn + profilbild (3.105.0) ----------
   // Lagras på public.profiles (display_name + avatar), skrivs via RPC set_profile (MK1\SQL_PROFILE.sql).
   // avatar = null (initialen) | 'p0'..'p9' (förinställd sten) | data-URL (jpeg/webp, 128 px, max 30 000 tecken).
@@ -430,9 +443,13 @@
       acctObserver = new MutationObserver(() => {
         const last = document.body.lastElementChild;
         if (acctEl && last !== acctEl && last.id !== 'tc-prof') document.body.append(acctEl);
+        fitAccount();
       });
       acctObserver.observe(document.body, { childList: true });
+      window.addEventListener('resize', fitAccount);
+      setInterval(fitAccount, 1000);   // scrollbaren kommer/går när innehållet laddas eller byter vy
     }
+    fitAccount();
     acctEmail = email;
     profile = readProfileCache(email) || { name: '', avatar: null };
     paintAccount();
