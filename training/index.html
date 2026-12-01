@@ -5032,6 +5032,7 @@ function bindAuthHandlers(){
 // 3.102.1 — sektionernas lokala cachar (Basketly-bundlen i /diet/) raderas vid varje
 // utloggning. Samma lista som LOCAL_CACHES i /site.js — håll dem lika.
 function clearSiteCaches(){
+  try{ localStorage.removeItem('tc-profile'); }catch(e){}   // 3.105.0 — profilcachen (site.js clearLocalCaches)
   return Promise.all(['tc-basketly-cache'].map(name => new Promise(resolve => {
     try{
       const req = indexedDB.deleteDatabase(name);
@@ -5085,7 +5086,8 @@ function toggleAccountMenu(btn){
     b.onclick = () => { m.remove(); fn(); };
     return b;
   };
-  m.append(mk('Log out', logoutUser), mk('Log out everywhere', logoutEverywhere));
+  // Profil (namn + bild) redigeras på startsidan, som har kontoikonen (3.105.0)
+  m.append(mk('Profile', () => { location.href = '/?profile=1'; }), mk('Log out', logoutUser), mk('Log out everywhere', logoutEverywhere));
   document.body.append(m);
   setTimeout(() => document.addEventListener('pointerdown', function close(e){
     if(!m.contains(e.target)){ m.remove(); document.removeEventListener('pointerdown', close); }
@@ -5357,7 +5359,7 @@ function getSessionName(passId){
 
 // ── APP VERSION ──────────────────────────────────────────────
 // Bump on substantive changes. Used for debugging + future migrations.
-const APP_VERSION = '3.104.0';
+const APP_VERSION = '3.105.0';
 // Track time when last successful cloud sync completed (read), and
 // time of last successful push (write). Used in Data view sync status.
 let lastSyncRead = 0;

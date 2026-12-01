@@ -277,6 +277,8 @@
     const access = user ? await Auth.getAccess() : [];
     set({ user, access });
     seedParticles();
+    // 3.105.0: /training/ → Account → Profile landar här (träningsappen har ingen egen profilredigerare)
+    if (user && q.has('profile')) { history.replaceState(null, '', '/'); window.TC.openProfile(); }
     // Från en sektionssida: öppna den panelen, och visa inloggning / ingen åtkomst direkt.
     // Har användaren åtkomst stannar vi på panelen (ingen auto-hopp → ingen loop om
     // sektionssidans kontroll och vår skulle skilja sig, t.ex. vid nätfel).

@@ -52,6 +52,7 @@
   // (clearSiteCaches i training/index.html) — håll dem lika.
   const LOCAL_CACHES = ['tc-basketly-cache'];
   function clearLocalCaches() {
+    try { localStorage.removeItem('tc-profile'); } catch (e) { /* ok */ }   // profilcachen (3.105.0) hör till kontot
     return Promise.all(LOCAL_CACHES.map((name) => new Promise((resolve) => {
       try {
         const req = indexedDB.deleteDatabase(name);
@@ -182,6 +183,169 @@
   const WARN_TEXT = 'Signs you out on every device, including The Chain app.';
   let acctEl = null;
 
+  // ---------- 4b. Profil: visningsnamn + profilbild (3.105.0) ----------
+  // Lagras på public.profiles (display_name + avatar), skrivs via RPC set_profile (MK1\SQL_PROFILE.sql).
+  // avatar = null (initialen) | 'p0'..'p9' (förinställd sten) | data-URL (jpeg/webp, 128 px, max 30 000 tecken).
+  // Cachas lokalt (tc-profile) så ikonen inte blinkar; cachen rensas vid utloggning (clearLocalCaches).
+  const STONE_NAMES = ['Granite', 'Basalt', 'Obsidian', 'Marble', 'Sandstone', 'Slate', 'Amethyst', 'Jade', 'Lapis', 'Carnelian'];
+  // Samma kantiga kristallform i alla; palett, rotation och en liten detalj gör varje sten egen.
+  const stone = (c, rot, extra) => '<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" fill="' + c[0] + '"/>'
+    + '<g transform="rotate(' + rot + ' 32 32)"><polygon points="32,5 57,24 47,53 17,53 7,24" fill="' + c[1] + '"/>'
+    + '<polygon points="32,5 57,24 32,35" fill="' + c[2] + '"/><polygon points="32,5 7,24 32,35" fill="' + c[3] + '"/>'
+    + '<polygon points="32,35 57,24 47,53" fill="#000" fill-opacity=".16"/><polygon points="32,35 47,53 17,53" fill="#000" fill-opacity=".3"/>'
+    + '<polygon points="32,35 7,24 17,53" fill="#fff" fill-opacity=".1"/></g>' + (extra || '') + '</svg>';
+  const glint = '<polygon points="21,14 28,9 26,20" fill="#fff" fill-opacity=".5"/>';
+  const STONES = [
+    stone(['#58534e', '#8a847c', '#a9a299', '#6f6962'], 0, '<g fill="#2b2825"><circle cx="22" cy="30" r="1.6"/><circle cx="38" cy="26" r="1.3"/><circle cx="31" cy="44" r="1.8"/><circle cx="44" cy="40" r="1.2"/></g>'),
+    stone(['#1f2226', '#3a4048', '#505862', '#2c3138'], 20),
+    stone(['#0a0a10', '#1b1b2a', '#2f2f4d', '#14141f'], 8, glint),
+    stone(['#cfcbc4', '#f0ede7', '#ffffff', '#dedad2'], -10, '<path d="M8 44C24 36 30 50 44 38S56 30 62 26" stroke="#7d7a76" stroke-width="1.4" fill="none" opacity=".7"/>'),
+    stone(['#a9743f', '#d29a5c', '#e6b97f', '#bd8447'], 0, '<path d="M0 24H64M0 38H64M0 50H64" stroke="#7a4f27" stroke-width="1.2" opacity=".35"/>'),
+    stone(['#2c3a46', '#4d6073', '#667e93', '#3a4c5b'], 35, '<path d="M0 20H64M0 32H64M0 46H64" stroke="#9fb4c6" stroke-width="1" opacity=".25"/>'),
+    stone(['#2d1747', '#7a45b3', '#a875d9', '#5b2f8c'], 0, glint),
+    stone(['#0f3a2c', '#2f8f6a', '#58b98d', '#1f6b4d'], -20),
+    stone(['#0b1e55', '#1f4bb0', '#3f73d6', '#163a8a'], 12, '<g fill="#e2b75a"><circle cx="24" cy="30" r="1.3"/><circle cx="40" cy="22" r="1"/><circle cx="35" cy="44" r="1.5"/></g>'),
+    stone(['#5a1a08', '#c4531f', '#e8803a', '#9a3a14'], -6),
+  ];
+  const DATA_URL = /^data:image\/(jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
+  const PROFILE_KEY = 'tc-profile';
+  let profile = { name: '', avatar: null };
+  let acctEmail = '';
+
+  function paintAvatar(host, p, email) {
+    host.textContent = '';
+    const a = p && p.avatar;
+    if (a && /^p[0-9]$/.test(a)) { host.innerHTML = STONES[+a[1]]; return; }   // egna konstanter ovan, aldrig användardata
+    if (a && DATA_URL.test(a) && a.length <= 30000) {
+      const img = document.createElement('img');
+      img.alt = ''; img.src = a;
+      host.append(img);
+      return;
+    }
+    host.textContent = ((p && p.name) || email || '?').charAt(0).toUpperCase();
+  }
+  const readProfileCache = (email) => {
+    try { const p = JSON.parse(localStorage.getItem(PROFILE_KEY)); return p && p.email === email ? p : null; } catch (e) { return null; }
+  };
+  const writeProfileCache = (p) => { try { localStorage.setItem(PROFILE_KEY, JSON.stringify(Object.assign({ email: acctEmail }, p))); } catch (e) { /* full/privat läge */ } };
+  async function fetchProfile() {
+    try {
+      const { data: s } = await sb.auth.getSession();
+      const uid = s && s.session && s.session.user.id;
+      if (!uid) return null;
+      const { data, error } = await sb.from('profiles').select('display_name,avatar').eq('id', uid).maybeSingle();
+      if (error || !data) return null;      // t.ex. avatar-kolumnen saknas (SQL ej körd) → initialen
+      return { name: data.display_name || '', avatar: data.avatar || null };
+    } catch (e) { return null; }
+  }
+  function paintAccount() {
+    if (!acctEl) return;
+    paintAvatar(acctEl.querySelector('.tc-acct-btn .tc-avatar'), profile, acctEmail);
+    const who = acctEl.querySelector('.tc-acct-who');
+    who.textContent = '';
+    if (profile.name && profile.name !== acctEmail) {
+      const n = document.createElement('strong');
+      n.textContent = profile.name;
+      who.append(n, document.createElement('br'));
+    }
+    who.append(document.createTextNode(acctEmail));
+  }
+
+  // Bild → kvadrat 128 px (webp, annars jpeg). FileReader (data:) i stället för blob: — sidornas CSP tillåter data: men inte blob: i img-src.
+  function resizeToAvatar(file) {
+    return new Promise((resolve, reject) => {
+      if (!/^image\//.test(file.type)) return reject(new Error('Choose an image file.'));
+      if (file.size > 12 * 1024 * 1024) return reject(new Error('That image is too large.'));
+      const fr = new FileReader();
+      fr.onerror = () => reject(new Error("Couldn't read that image."));
+      fr.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error("Couldn't read that image."));
+        img.onload = () => {
+          const S = 128, c = document.createElement('canvas');
+          c.width = c.height = S;
+          const m = Math.min(img.naturalWidth, img.naturalHeight);
+          c.getContext('2d').drawImage(img, (img.naturalWidth - m) / 2, (img.naturalHeight - m) / 2, m, m, 0, 0, S, S);
+          let out = c.toDataURL('image/webp', 0.82);
+          if (!out.startsWith('data:image/webp')) out = c.toDataURL('image/jpeg', 0.82);   // Safari kan inte webp
+          if (out.length > 30000) return reject(new Error("Couldn't shrink that image enough."));
+          resolve(out);
+        };
+        img.src = fr.result;
+      };
+      fr.readAsDataURL(file);
+    });
+  }
+
+  function openProfile() {
+    if (!acctEl || document.getElementById('tc-prof')) return;
+    account(false);
+    const draft = { name: profile.name || '', avatar: profile.avatar || null };
+    const mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
+    const btn = (label, cls) => { const b = mk('button', cls, label); b.type = 'button'; return b; };
+
+    const overlay = mk('div', 'tc-prof'); overlay.id = 'tc-prof';
+    const card = mk('div', 'tc-prof-card');
+    card.setAttribute('role', 'dialog'); card.setAttribute('aria-modal', 'true'); card.setAttribute('aria-label', 'Profile');
+    const preview = mk('span', 'tc-avatar tc-prof-preview');
+    const nameLabel = mk('label', 'tc-prof-label', 'Display name'); nameLabel.htmlFor = 'tc-prof-name';
+    const name = mk('input', 'tc-prof-input'); name.id = 'tc-prof-name'; name.type = 'text'; name.maxLength = 40; name.value = draft.name; name.autocomplete = 'nickname';
+    const grid = mk('div', 'tc-prof-grid');
+    const stones = STONE_NAMES.map((n, i) => {
+      const b = btn('', 'tc-prof-stone'); b.innerHTML = STONES[i]; b.setAttribute('aria-label', n); b.title = n;
+      b.onclick = () => { draft.avatar = 'p' + i; repaint(); };
+      grid.append(b); return b;
+    });
+    const file = mk('input'); file.type = 'file'; file.accept = 'image/*'; file.hidden = true;
+    const upload = btn('Upload photo', 'tc-prof-btn'), remove = btn('Remove picture', 'tc-prof-btn');
+    const msg = mk('p', 'tc-prof-msg'); msg.setAttribute('role', 'status');
+    const cancel = btn('Cancel', 'tc-prof-btn'), save = btn('Save', 'tc-prof-save');
+    const row1 = mk('div', 'tc-prof-row'); row1.append(upload, remove);
+    const row2 = mk('div', 'tc-prof-row'); row2.append(cancel, save);
+    card.append(mk('h2', 'tc-prof-title', 'Profile'), preview, nameLabel, name, mk('p', 'tc-prof-label', 'Picture'), grid, row1, file, msg, row2);
+    overlay.append(card);
+
+    function repaint() {
+      paintAvatar(preview, { name: name.value || draft.name, avatar: draft.avatar }, acctEmail);
+      stones.forEach((b, i) => b.setAttribute('aria-pressed', String(draft.avatar === 'p' + i)));
+    }
+    const close = () => { overlay.remove(); document.removeEventListener('keydown', onKey); acctEl && acctEl.querySelector('.tc-acct-btn').focus(); };
+    const onKey = (e) => { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', onKey);
+    overlay.addEventListener('pointerdown', (e) => { if (e.target === overlay) close(); });
+    name.addEventListener('input', repaint);
+    upload.onclick = () => file.click();
+    remove.onclick = () => { draft.avatar = null; repaint(); };
+    file.onchange = async () => {
+      if (!file.files[0]) return;
+      msg.textContent = '';
+      try { draft.avatar = await resizeToAvatar(file.files[0]); repaint(); }
+      catch (err) { msg.textContent = err.message; }
+      file.value = '';
+    };
+    cancel.onclick = close;
+    save.onclick = async () => {
+      const newName = name.value.trim();
+      save.disabled = true; msg.textContent = 'Saving…';
+      try {
+        const { error } = await sb.rpc('set_profile', { p_name: newName, p_avatar: draft.avatar, p_set_avatar: true });
+        if (error) throw error;
+      } catch (err) {
+        save.disabled = false;
+        msg.textContent = "Couldn't save. Check your connection and try again.";
+        return;
+      }
+      profile = { name: newName || profile.name, avatar: draft.avatar };
+      writeProfileCache(profile);
+      paintAccount();
+      window.dispatchEvent(new CustomEvent('tc:profile', { detail: profile }));
+      close();
+    };
+    repaint();
+    document.body.append(overlay);
+    name.focus();
+  }
+
   function account(open) {
     if (!acctEl) return;
     const btn = acctEl.querySelector('.tc-acct-btn'), menu = acctEl.querySelector('.tc-acct-menu');
@@ -200,13 +364,13 @@
     btn.type = 'button'; btn.className = 'tc-acct-btn';
     btn.setAttribute('aria-label', 'Account'); btn.setAttribute('aria-haspopup', 'menu'); btn.setAttribute('aria-expanded', 'false');
     const av = document.createElement('span');
-    av.className = 'tc-avatar'; av.setAttribute('aria-hidden', 'true'); av.textContent = email.charAt(0).toUpperCase();
+    av.className = 'tc-avatar'; av.setAttribute('aria-hidden', 'true');
     btn.append(av);
 
     const menu = document.createElement('div');
     menu.className = 'tc-acct-menu'; menu.hidden = true; menu.setAttribute('role', 'menu');
     const who = document.createElement('p');
-    who.className = 'tc-acct-who'; who.textContent = email;
+    who.className = 'tc-acct-who';
     menu.append(who);
     const item = (tag, label, attrs) => {
       const n = document.createElement(tag);
@@ -218,7 +382,8 @@
     if (/Android/i.test(navigator.userAgent) && !/TheChainShell\//.test(navigator.userAgent)) {
       menu.append(item('a', 'Get the Android app', { href: ANDROID_APK_URL }));
     }
-    menu.append(item('button', 'Sign out', { 'data-acct': 'out' }), item('button', 'Sign out everywhere', { 'data-acct': 'ask' }));
+    menu.append(item('button', 'Profile', { 'data-acct': 'profile' }),
+      item('button', 'Sign out', { 'data-acct': 'out' }), item('button', 'Sign out everywhere', { 'data-acct': 'ask' }));
     const confirm = document.createElement('div');
     confirm.className = 'tc-acct-confirm'; confirm.hidden = true;
     const warn = document.createElement('p');
@@ -235,7 +400,8 @@
       const a = e.target.closest('[data-acct]');
       if (!a) return;
       const act = a.dataset.acct;
-      if (act === 'ask') { warn.textContent = WARN_TEXT; confirm.hidden = false; yes.focus(); }
+      if (act === 'profile') openProfile();
+      else if (act === 'ask') { warn.textContent = WARN_TEXT; confirm.hidden = false; yes.focus(); }
       else if (act === 'cancel') { confirm.hidden = true; }
       else if (act === 'out' || act === 'all') {
         a.disabled = true;
@@ -257,8 +423,17 @@
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menu.hidden) { account(false); btn.focus(); } });
     document.body.append(el);
     acctEl = el;
+    acctEmail = email;
+    profile = readProfileCache(email) || { name: '', avatar: null };
+    paintAccount();
+    // färsk profil från servern (cachen visas under tiden)
+    fetchProfile().then((p) => {
+      if (!p || acctEl !== el) return;
+      profile = p; writeProfileCache(p); paintAccount();
+      window.dispatchEvent(new CustomEvent('tc:profile', { detail: p }));
+    });
   }
   function unmountAccount() { if (acctEl) { acctEl.remove(); acctEl = null; } }
 
-  window.TC = { sb, Auth, SECTIONS, seedParticles, mqMobile, account, mountAccount, unmountAccount };
+  window.TC = { sb, Auth, SECTIONS, seedParticles, mqMobile, account, mountAccount, unmountAccount, openProfile };
 })();
