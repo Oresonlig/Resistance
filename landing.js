@@ -229,7 +229,7 @@
       const access = await Auth.getAccess();
       set({ user, access, status: 'idle' });
       if (!has(state.section)) set({ gate: 'noaccess' });
-      else if (phoneOS) showGetApp();
+      else if (phoneOS && state.section === 'training') showGetApp();   // 3.107.1: appen är Training-appen, inte Basketlys
       else goSection(state.section);
     } catch (err) {
       if (err.kind === 'email_not_confirmed') {
