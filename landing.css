@@ -123,6 +123,7 @@ html, body { margin: 0; background: #050505; }
 .tc-acct-who { margin: 0 0 6px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,.1); font-size: 13px; word-break: break-all; color: #f2eee6; }
 .tc-acct-item { display: block; width: 100%; box-sizing: border-box; padding: 0 12px; height: 44px; line-height: 44px; border: 0; border-radius: 10px; background: none; text-align: left; text-decoration: none; font: inherit; font-size: 14px; color: #f2eee6; cursor: pointer; }
 .tc-acct-item:hover { background: rgba(255,255,255,.08); }
+.tc-acct-val { float: right; color: rgba(242,238,230,.6); }
 .tc-acct-confirm { margin: 6px 0 0; padding: 12px; border-radius: 12px; background: rgba(255,171,156,.08); box-shadow: inset 0 0 0 1px rgba(255,171,156,.3); font-size: 13px; line-height: 1.45; display: flex; flex-direction: column; gap: 8px; }
 .tc-acct-confirm[hidden] { display: none; }
 .tc-acct-confirm p { margin: 0; }

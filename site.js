@@ -370,6 +370,35 @@
     else acctEl.querySelector('.tc-acct-item').focus();
   }
 
+  // Kontrakt mot Basketly: TC.accountSettings({ lang:'sv'|'en', theme:'light'|'dark', onChange(key, value) })
+  // visar två rader i kontomenyn (klick växlar och anropar onChange). Nytt anrop uppdaterar värdena,
+  // accountSettings(null) tar bort raderna. Inget anrop = inga rader.
+  let acctSettings = null;
+  function renderSettings() {
+    if (!acctEl) return;
+    const box = acctEl.querySelector('.tc-acct-settings');
+    if (!box) return;
+    const focused = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.acct : '';
+    box.replaceChildren();
+    const s = acctSettings;
+    if (!s) return;
+    const rows = [['lang', 'Language', { sv: 'SV', en: 'EN' }], ['theme', 'Theme', { light: 'Light', dark: 'Dark' }]];
+    rows.forEach(([key, label, names]) => {
+      if (!Object.prototype.hasOwnProperty.call(names, s[key])) return;
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'tc-acct-item'; b.setAttribute('role', 'menuitem'); b.dataset.acct = 'set-' + key;
+      const v = document.createElement('span');
+      v.className = 'tc-acct-val'; v.textContent = names[s[key]];
+      b.append(label, v);
+      box.append(b);
+    });
+    if (focused && focused.startsWith('set-')) { const f = box.querySelector('[data-acct="' + focused + '"]'); if (f) f.focus(); }
+  }
+  function accountSettings(cfg) {
+    acctSettings = cfg && typeof cfg === 'object' ? { lang: cfg.lang, theme: cfg.theme, onChange: cfg.onChange } : null;
+    renderSettings();
+  }
+
   function mountAccount(email) {
     if (acctEl) acctEl.remove();
     const el = document.createElement('div');
@@ -396,7 +425,9 @@
     if (/Android/i.test(navigator.userAgent) && !/TheChainShell\//.test(navigator.userAgent)) {
       menu.append(item('a', 'Get the Training app (Android)', { href: ANDROID_APK_URL }));
     }
-    menu.append(item('button', 'Profile', { 'data-acct': 'profile' }),
+    const settingsBox = document.createElement('div');
+    settingsBox.className = 'tc-acct-settings';
+    menu.append(item('button', 'Profile', { 'data-acct': 'profile' }), settingsBox,
       item('button', 'Sign out', { 'data-acct': 'out' }), item('button', 'Sign out everywhere', { 'data-acct': 'ask' }));
     const confirm = document.createElement('div');
     confirm.className = 'tc-acct-confirm'; confirm.hidden = true;
@@ -417,6 +448,15 @@
       if (act === 'profile') openProfile();
       else if (act === 'ask') { warn.textContent = WARN_TEXT; confirm.hidden = false; yes.focus(); }
       else if (act === 'cancel') { confirm.hidden = true; }
+      else if (act.startsWith('set-')) {
+        const s = acctSettings;
+        if (!s) return;
+        const key = act.slice(4), order = key === 'lang' ? ['sv', 'en'] : ['light', 'dark'];
+        const next = s[key] === order[0] ? order[1] : order[0];
+        s[key] = next;
+        renderSettings();
+        try { if (s.onChange) s.onChange(key, next); } catch (err) { console.warn('[account] onChange:', err); }
+      }
       else if (act === 'out' || act === 'all') {
         a.disabled = true;
         if (act === 'all') {
@@ -437,6 +477,7 @@
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menu.hidden) { account(false); btn.focus(); } });
     document.body.append(el);
     acctEl = el;
+    renderSettings();
     // Helskärmsöverlägg (Basketly/EvoSuite) läggs i body EFTER ikonen och har samma z-index (max) → de täckte
     // ikonen (3.105.0). Håll ikonen sist i body: vid varje tillägg flyttas den ned igen.
     if (!acctObserver) {
@@ -462,5 +503,5 @@
   }
   function unmountAccount() { if (acctEl) { acctEl.remove(); acctEl = null; } }
 
-  window.TC = { sb, Auth, SECTIONS, seedParticles, mqMobile, account, mountAccount, unmountAccount, openProfile };
+  window.TC = { sb, Auth, SECTIONS, seedParticles, mqMobile, account, mountAccount, unmountAccount, openProfile, accountSettings };
 })();
