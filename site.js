@@ -394,7 +394,7 @@
       return n;
     };
     if (/Android/i.test(navigator.userAgent) && !/TheChainShell\//.test(navigator.userAgent)) {
-      menu.append(item('a', 'Get the Android app', { href: ANDROID_APK_URL }));
+      menu.append(item('a', 'Get the Training app (Android)', { href: ANDROID_APK_URL }));
     }
     menu.append(item('button', 'Profile', { 'data-acct': 'profile' }),
       item('button', 'Sign out', { 'data-acct': 'out' }), item('button', 'Sign out everywhere', { 'data-acct': 'ask' }));
