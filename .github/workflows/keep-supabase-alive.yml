@@ -30,8 +30,10 @@ jobs:
             -H "apikey: $ANON_KEY" \
             -H "Authorization: Bearer $ANON_KEY")
           echo "Supabase responded HTTP $CODE"
-          # Anon SELECT mot app_state ger 200 [] under RLS (verifierat i PM2).
-          if [ "$CODE" != "200" ]; then
+          # Sedan anon-städningen 2026-12-01 har anon inte SELECT på app_state, så
+          # PostgREST svarar 401 (tidigare 200 []). Båda betyder att projektet är
+          # uppe och svarar. Pausat/nere ger annat (t.ex. 000, 5xx, 540).
+          if [ "$CODE" != "200" ] && [ "$CODE" != "401" ]; then
             echo "::error::Unexpected status $CODE — Supabase kan vara pausad eller nere."
             exit 1
           fi
