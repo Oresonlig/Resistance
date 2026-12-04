@@ -24,6 +24,7 @@
      `npm run vendor`), inte CDN: appen ska starta och logga in utan att hämta
      kod från tredje part. -->
 <script src="/vendor/Sortable.min.js"></script>
+<script defer src="/training/tour.js?v=3.111.0"></script>
 <script defer src="/vendor/supabase.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Cardo:ital,wght@0,400;0,700;1,400&family=Cinzel:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,300;1,400;1,500&family=Cormorant+SC:wght@400;500;600;700&family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500&family=IBM+Plex+Mono:wght@300;400;500&family=Orbitron:wght@400;700;900&family=Playfair+Display:ital,wght@0,700;1,400&family=Space+Grotesk:wght@300;400;700&family=Crimson+Pro:ital,wght@0,300;1,300&family=Rajdhani:wght@400;600;700&family=JetBrains+Mono:wght@400;500;700&family=Archivo:wght@400;500;600;700;800;900&family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700;12..96,800&family=Spline+Sans+Mono:wght@300;400;500&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -4639,6 +4640,8 @@ async function handleSession(session){
     _onboardingActive = false; // 3.71.0 — stale flagga från övergiven wizard får inte blockera renderChain
     if(!state.onboardingDone){
       showOnboarding(currentUser.id, 0, {});
+      // 3.111.0 — rundvandring ovanpå wizarden första gången (training/tour.js).
+      if(window.ChainTour && !window.ChainTour.seen(currentUser.id)) window.ChainTour.start({ key: currentUser.id });
     } else {
       renderChain();
     }
@@ -5421,7 +5424,7 @@ function getSessionName(passId){
 
 // ── APP VERSION ──────────────────────────────────────────────
 // Bump on substantive changes. Used for debugging + future migrations.
-const APP_VERSION = '3.108.0';
+const APP_VERSION = '3.111.0';
 // Track time when last successful cloud sync completed (read), and
 // time of last successful push (write). Used in Data view sync status.
 let lastSyncRead = 0;
