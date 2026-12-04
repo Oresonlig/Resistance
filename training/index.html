@@ -5148,6 +5148,7 @@ function toggleAccountMenu(btn){
   who.append(document.createTextNode(currentUser?.email || ''));
   m.append(who, mk('Profile', () => { location.href = '/?profile=1'; }));
   if(showAndroidDownload()) m.append(mk('Get the Android app', () => { location.href = ANDROID_APK_URL; }));   // samma poster som hemsidans meny
+  m.append(mk('Send feedback', () => { location.href = 'mailto:oresonlig@proton.me?subject=' + encodeURIComponent('Feedback: Training'); }));
   m.append(mk('Sign out', logoutUser), mk('Sign out everywhere', logoutEverywhere));
   document.body.append(m);
   setTimeout(() => document.addEventListener('pointerdown', function close(e){
@@ -5420,7 +5421,7 @@ function getSessionName(passId){
 
 // ── APP VERSION ──────────────────────────────────────────────
 // Bump on substantive changes. Used for debugging + future migrations.
-const APP_VERSION = '3.106.0';
+const APP_VERSION = '3.108.0';
 // Track time when last successful cloud sync completed (read), and
 // time of last successful push (write). Used in Data view sync status.
 let lastSyncRead = 0;

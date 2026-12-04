@@ -427,7 +427,10 @@
     }
     const settingsBox = document.createElement('div');
     settingsBox.className = 'tc-acct-settings';
+    // 3.108.0: feedback = mejl till samma officiella adress; ämnet säger vilken sida.
+    const page = { diet: 'Diet', evosuite: 'Games', misc: 'Misc' }[location.pathname.split('/')[1]] || 'Website';
     menu.append(item('button', 'Profile', { 'data-acct': 'profile' }), settingsBox,
+      item('a', 'Send feedback', { href: `mailto:${ACCESS_REQUEST_TO}?subject=${encodeURIComponent('Feedback: ' + page)}` }),
       item('button', 'Sign out', { 'data-acct': 'out' }), item('button', 'Sign out everywhere', { 'data-acct': 'ask' }));
     const confirm = document.createElement('div');
     confirm.className = 'tc-acct-confirm'; confirm.hidden = true;
