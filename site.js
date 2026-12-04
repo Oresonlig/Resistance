@@ -470,6 +470,8 @@
     // 3.108.0: feedback = mejl till samma officiella adress; ämnet säger vilken sida.
     const page = { diet: 'Diet', evosuite: 'Games', misc: 'Misc' }[location.pathname.split('/')[1]] || 'Website';
     menu.append(item('button', 'Profile', { 'data-acct': 'profile' }), settingsBox,
+      // 3.113.0: "Tour" bara på /diet/. Kontrakt mot Basketly: händelsen 'tc:diet-tour' på window.
+      ...(page === 'Diet' ? [item('button', 'Tour', { 'data-acct': 'tour' })] : []),
       item('a', 'Send feedback', { href: `mailto:${ACCESS_REQUEST_TO}?subject=${encodeURIComponent('Feedback: ' + page)}` }),
       item('button', 'Cheat code', { 'data-acct': 'cheat' }), cheatForm,
       item('button', 'Sign out', { 'data-acct': 'out' }), item('button', 'Sign out everywhere', { 'data-acct': 'ask' }));
@@ -490,6 +492,7 @@
       if (!a) return;
       const act = a.dataset.acct;
       if (act === 'profile') openProfile();
+      else if (act === 'tour') { account(false); window.dispatchEvent(new Event('tc:diet-tour')); }
       else if (act === 'ask') { warn.textContent = WARN_TEXT; confirm.hidden = false; yes.focus(); }
       else if (act === 'cancel') { confirm.hidden = true; }
       else if (act === 'cheat') {
