@@ -21,7 +21,7 @@
 <script defer src="/vendor/supabase.js"></script>
 <script defer src="/site.js?v=3.109.0"></script>
 <script defer src="/section.js?v=3.107.2"></script>
-<script defer src="/misc/admin/admin.js?v=3.101.0"></script>
+<script defer src="/misc/admin/admin.js?v=3.110.0"></script>
 </head>
 <body>
 <div class="tc" id="tc" data-screen="section" data-auth="in" data-section="misc" data-checking>
@@ -46,6 +46,10 @@
         <p class="ad-msg" id="ad-status" role="status"></p>
         <button type="button" class="tc-submit ad-save" id="ad-save" disabled>Save changes</button>
       </div>
+
+      <p class="ad-lead">Basketly households</p>
+      <p class="ad-msg" id="ad-bk-load" role="status">Loading Basketly data…</p>
+      <div class="ad-list" id="ad-bk-list"></div>
     </div>
   </main>
 </div>

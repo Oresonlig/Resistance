@@ -134,6 +134,47 @@
     else msg($('ad-status'), `Saved ${todo.length} account${todo.length === 1 ? '' : 's'}.`, 'ok');
   }
 
+  // 3.110.0: Basketly-översikt (bara läsning). RPC:n ägs av Basketly (deras sql/21); servern nekar alla utom adminkontot.
+  // All text går via textContent: namn och butiker är användardata.
+  const node = (tag, cls, text) => {
+    const n = document.createElement(tag);
+    n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  };
+  const show = (v) => {
+    if (Array.isArray(v)) return v.join(', ');
+    if (v && typeof v === 'object') return Object.keys(v).filter((k) => v[k]).join(', ');
+    return v ? String(v) : '';
+  };
+  function card(title, lines) {
+    const row = node('div', 'ad-row');
+    const who = node('div', 'ad-who');
+    who.append(node('span', 'ad-email', title), ...lines.filter(Boolean).map((l) => node('span', 'ad-meta', l)));
+    row.append(who);
+    return row;
+  }
+
+  async function loadBasketly() {
+    const status = $('ad-bk-load');
+    const { data, error } = await sb.rpc('basketly_admin_overview');
+    if (error || !data) { msg(status, `Couldn't load Basketly data. ${errText(error || 'No data')}`, 'err'); return; }
+    const households = data.households || [];
+    const ica = data.ica_contrib || [];
+    msg(status, `${households.length} household${households.length === 1 ? '' : 's'} · ${data.live_fetches_24h ?? 0} live fetches last 24 h`);
+    $('ad-bk-list').replaceChildren(
+      ...households.map((h) => card(h.name || 'Unnamed household', [
+        show(h.members),
+        [h.chain, h.store_id].filter(Boolean).join(' · '),
+        `Adults ${h.adults ?? 0} · Kids 4–12: ${h.kids_4_to_12 ?? 0} · Under 4: ${h.kids_under_4 ?? 0}`,
+        show(h.diet) && `Diet: ${show(h.diet)}`,
+        `Weeks chosen ${h.weeks_chosen ?? 0}/${h.weeks ?? 0} · Last week ${h.last_week ? day(h.last_week) : 'none'} · Ratings ${h.ratings ?? 0}`,
+        `Created ${day(h.created_at)} · Last active ${day(h.last_active)}`,
+      ])),
+      ...ica.map((s) => card(`ICA offers: ${s.store_name || s.store_id}`, [`${s.offers ?? 0} offers · Fetched ${day(s.fetched_at)}`])),
+    );
+  }
+
   window.addEventListener('tc:ready', (e) => {
     me = ((e.detail && e.detail.email) || '').toLowerCase();
     if (me !== ADMIN_EMAIL) { location.replace('/misc/'); return; }
@@ -142,5 +183,6 @@
       if (dirtyUsers().length) { ev.preventDefault(); ev.returnValue = ''; }
     });
     load();
+    loadBasketly();
   });
 })();
