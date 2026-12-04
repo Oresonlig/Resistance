@@ -20,7 +20,7 @@
   const OPEN = '#chain-ex-area .ex-block:not(.collapsed)';
 
   const TRAINING_STEPS = [
-    { title: 'Welcome to The Chain', text: 'This is the real thing, filled with example data. Nothing you do here is saved. Skip whenever you like.', before: home },
+    { title: 'Welcome to The Chain', text: 'A short tour of your training page, shown with example workouts. Nothing you do during the tour is saved.', before: home },
     { title: 'Your chain', text: 'Your program is a chain of sessions done in order. V is a rest day. No weekly schedule: you train the next link.', target: '.chain-strip-outer', before: home },
     { title: 'Look ahead', text: 'Tap another link to see what is in that session.', target: '#chain-tab-B', click: true, before: home },
     { title: 'Log a set', text: 'Fill in weight and reps, then tap Log. Try it.', target: OPEN + ' .set-log-btn', click: true,
