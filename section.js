@@ -12,10 +12,44 @@
   const key = root.dataset.section;
   const back = () => location.replace('/?enter=' + encodeURIComponent(key));
 
+  // 3.107.2: ett hängande eller kastande anrop lämnade sidan tom för alltid → meddelande + retry.
+  // Åtkomstreglerna är oförändrade: sidan förblir dold (data-checking) tills kontrollen gått igenom.
+  const withTimeout = (promise) => new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('timeout')), window.TC_TIMEOUT_MS || 15000);
+    promise.then(resolve, reject).finally(() => clearTimeout(timer));
+  });
+  const showRetry = () => {
+    const box = document.createElement('div');
+    box.id = 'tc-retry';
+    box.setAttribute('role', 'alert');
+    box.style.cssText = 'position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;';
+    const msg = document.createElement('p');
+    msg.textContent = 'Could not load the page. Check your connection.';
+    const again = document.createElement('button');
+    again.type = 'button';
+    again.className = 'tc-back';
+    again.style.alignSelf = 'center';
+    again.textContent = 'Try again';
+    again.onclick = () => location.reload();
+    const home = document.createElement('a');
+    home.className = 'tc-back';
+    home.style.alignSelf = 'center';
+    home.href = '/';
+    home.textContent = 'Back to main';
+    box.append(msg, again, home);
+    root.appendChild(box);
+  };
+
   (async () => {
-    const user = await Auth.getUser();
-    if (!user) return back();
-    const access = await Auth.getAccess();
+    let user, access;
+    try {
+      user = await withTimeout(Auth.getUser());
+      if (!user) return back();
+      access = await withTimeout(Auth.getAccess());
+    } catch (e) {
+      console.error('[section] åtkomstkontrollen gick inte igenom:', e);
+      return showRetry();
+    }
     if (!access.includes(key)) return back();
 
     document.querySelectorAll('[data-bind="email"]').forEach((el) => { el.textContent = user.email; });

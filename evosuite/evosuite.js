@@ -25,8 +25,8 @@
 
   // Listans språk följer appens egen inställning; storage-händelsen kommer när det byts i iframen.
   const TEXTS = {
-    sv: { download: 'Ladda ner för Windows', fetching: 'Hämtar…', failed: 'Kunde inte hämta filen', home: 'Back to main', loading: 'Laddar EvoSuite…', loadFailed: 'EvoSuite kunde inte laddas. Prova att ladda om sidan.' },
-    en: { download: 'Download for Windows', fetching: 'Downloading…', failed: 'Could not get the file', home: 'Back to main', loading: 'Loading EvoSuite…', loadFailed: 'EvoSuite could not be loaded. Try reloading the page.' },
+    sv: { download: 'Ladda ner för Windows', fetching: 'Hämtar…', failed: 'Kunde inte hämta filen', home: 'Back to main', loading: 'Laddar EvoSuite…', loadFailed: 'EvoSuite kunde inte laddas. Kontrollera anslutningen.', retry: 'Försök igen' },
+    en: { download: 'Download for Windows', fetching: 'Downloading…', failed: 'Could not get the file', home: 'Back to main', loading: 'Loading EvoSuite…', loadFailed: 'EvoSuite could not be loaded. Check your connection.', retry: 'Try again' },
   };
   const text = () => TEXTS[localStorage.getItem('evosuite-lang') === 'en' ? 'en' : 'sv'];
 
@@ -52,8 +52,17 @@
       const t = text();
       home.textContent = t.home;
       if (download) download.textContent = t[downloadState];
-      status.textContent = t[statusState];
+      message.textContent = t[statusState];
+      retry.textContent = t.retry;
     };
+    // 3.107.2: meddelande + "försök igen" (visas bara när laddningen fallit eller hängt).
+    const message = document.createElement('p');
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.style.cssText = 'border:0;background:#222;color:#eee;font-size:14px;padding:10px 18px;cursor:pointer;';
+    retry.hidden = true;
+    retry.onclick = () => location.reload();
+    status.append(message, retry);
     window.addEventListener('storage', (e) => { if (e.key === 'evosuite-lang') paint(); });
 
     if (DOWNLOAD_OPEN && /Windows NT/.test(navigator.userAgent)) {
@@ -87,9 +96,14 @@
     document.body.appendChild(root);
 
     (async () => {
+      let timer;
       try {
-        const data = await fetchFile('evosuite.html');
-        const html = new Blob([await data.text()], { type: 'text/html' });
+        // Tidsgräns för hela hämtningen (signerad adress + fil + läsning).
+        const source = await Promise.race([
+          fetchFile('evosuite.html').then((data) => data.text()),
+          new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), window.TC_TIMEOUT_MS || 30000); }),
+        ]);
+        const html = new Blob([source], { type: 'text/html' });
         const frame = document.createElement('iframe');
         frame.title = 'EvoSuite';
         frame.src = URL.createObjectURL(html);
@@ -98,7 +112,9 @@
         root.prepend(frame);
       } catch (e) {
         console.error('[evosuite] kunde inte hämta appen:', e);
-        statusState = 'loadFailed'; paint();
+        statusState = 'loadFailed'; retry.hidden = false; paint();
+      } finally {
+        clearTimeout(timer);
       }
     })();
   }
