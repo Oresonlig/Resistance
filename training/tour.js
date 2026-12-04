@@ -1,155 +1,194 @@
 /* =========================================================================
-   Rundvandring (3.111.0) — visas första gången, INNAN schemat byggs.
-   FRISTÅENDE med flit (stilförlaga som andra kan kopiera): egen CSS, egna
-   små skisser, inga beroenden. Rör ingen data; pekaren och klicken är bara
-   animation. Innehållet är DATA i STEPS — byt det för en annan app.
-   Färger/typsnitt ärvs via --red/--black/--white/--display/--sans/--mono.
+   Rundvandring (3.112.0) — på den RIKTIGA sidan: strålkastare på ett element,
+   en pekare som glider dit, och man klickar själv (eller "Next" klickar).
+   Allt utanför det belysta är spärrat. Värden kör sidan i ett demoläge som
+   inte sparar något (se startTourDemo i index.html).
 
-   window.ChainTour.start({ key, onDone })  key = konto-id; "sedd" sparas lokalt
-   window.ChainTour.seen(key)
-   /training/?tour=1 spelar upp den utan att markera något.
+   Motorn är fristående (stilförlaga): innehållet är DATA (steg), inget app-
+   specifikt här utom TRAINING_STEPS längst ned i datadelen.
+   Steg: { title, text, target?: css, click?: bool, before?: fn }
+   window.ChainTour.requested() · shouldShow(key) · url(key) · run(steps, onDone) · finish
    ========================================================================= */
 (() => {
   'use strict';
 
-  const chain = (on) => '<div class="ct-row">' + ['A', 'B', 'V', 'C'].map((l, i) =>
-    `<span class="ct-tab${i === on ? ' on' : ''}${l === 'V' ? ' rest' : ''}"${i === on ? ' data-ct="hit"' : ''}>${l}</span>`).join('') + '</div>';
+  const w = window;
+  const q = (s) => [...document.querySelectorAll(s)].find((n) => n.getClientRects().length) || null;
+  const call = (name, ...args) => { if (typeof w[name] === 'function') w[name](...args); };
+  const nav = (i) => `nav button:nth-child(${i})`;
+  const home = () => { const b = document.querySelector(nav(1)); if (b) call('showView', 'chain', b); call('selectSession', 'A'); };
+  const OPEN = '#chain-ex-area .ex-block:not(.collapsed)';
 
-  // art: skiss av funktionen. data-ct="hit" = det pekaren går till och "klickar" på.
-  const STEPS = [
-    { title: 'Welcome to The Chain', text: 'A quick look around before you build your own program. Skip whenever you like.',
-      art: chain(-1) },
-    { title: 'Your chain', text: 'Your program is a chain of sessions done in order: A, B, C. V is a rest day. No weekly schedule — just train the next link.',
-      art: chain(0) },
-    { title: 'Log a set', text: 'Fill in weight and reps, then tap Log. W rows are warm-ups, S rows are work sets.',
-      art: '<div class="ct-card"><b>Bench Press</b><div class="ct-row"><i>S1</i><span class="ct-field">80 kg</span><span class="ct-field">8 reps</span><span class="ct-btn" data-ct="hit" data-after="✓">Log</span></div></div>' },
-    { title: 'Finish the session', text: 'When every exercise is done or skipped, finish the session. The chain moves on to the next one.',
-      art: chain(0) + '<span class="ct-btn wide" data-ct="hit" data-after="Done ✓">Finish Session →</span>' },
-    { title: 'Make it yours', text: 'Add an extra exercise for today, or swap one for this session or permanently. Your history follows the exercise.',
-      art: '<div class="ct-card"><b>Bench Press</b><div class="ct-row"><span class="ct-field">Edit ▾</span><span class="ct-field">Swap</span></div></div><span class="ct-btn wide ghost" data-ct="hit">+ Add exercise</span>' },
-    { title: 'See your progress', text: 'Personal records are counted for you under Progress. Log your body weight under Weight.',
-      art: '<div class="ct-row"><span class="ct-field">The Chain</span><span class="ct-btn ghost" data-ct="hit">Progress</span><span class="ct-field">Weight</span></div><div class="ct-bars"><i style="height:35%"></i><i style="height:48%"></i><i style="height:60%"></i><i style="height:78%"></i><i style="height:100%"></i></div>' },
-    { title: 'Your turn', text: 'Next you set up your chain. Answer a few questions, import a template, or skip and do it yourself.',
-      art: chain(0) },
+  const TRAINING_STEPS = [
+    { title: 'Welcome to The Chain', text: 'This is the real thing, filled with example data. Nothing you do here is saved. Skip whenever you like.', before: home },
+    { title: 'Your chain', text: 'Your program is a chain of sessions done in order. V is a rest day. No weekly schedule: you train the next link.', target: '.chain-strip-outer', before: home },
+    { title: 'Look ahead', text: 'Tap another link to see what is in that session.', target: '#chain-tab-B', click: true, before: home },
+    { title: 'Log a set', text: 'Fill in weight and reps, then tap Log. Try it.', target: OPEN + ' .set-log-btn', click: true,
+      before: () => {
+        home();
+        const btn = q(OPEN + ' .set-log-btn');
+        if (!btn) return;
+        const values = ['60', '8'];
+        [...btn.closest('.set-row').querySelectorAll('input')].forEach((input, i) => { if (!input.value && values[i]) input.value = values[i]; });
+      } },
+    { title: 'Done with the exercise', text: 'When your sets are logged, tap Done and the next exercise opens.', target: OPEN + ' .ex-done-primary' },
+    { title: 'Change anything', text: 'Edit lets you swap an exercise for today or for good, set tags, or remove it.', target: OPEN + ' .ex-edit-dropdown > .ex-btn-edit', click: true },
+    { title: 'Add an exercise', text: 'Something extra today? Add it at the bottom of the session.', target: '#chain-ex-area .add-ex-btn' },
+    { title: 'Finish the session', text: 'When every exercise is done or skipped, finish. The chain moves to the next link.', target: '#chain-ex-area [onclick^="finishSession"]' },
+    { title: 'Your own program', text: 'Under Edit you change sessions, order and rest days.', target: '.btn-chain-edit', before: home },
+    { title: 'Progress', text: 'Personal records are counted for you here.', target: nav(2), click: true },
+    { title: 'Body weight', text: 'Log your weight here and follow the trend.', target: nav(3), click: true },
+    { title: 'Your turn', text: 'Now build your own chain, or skip the questions and set it up yourself.', before: home },
   ];
 
   const CSS = `
-  .ct{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px 20px;overflow-y:auto;background:color-mix(in srgb,var(--black,#0a0a0a) 94%,transparent);color:var(--white,#f5f0e8);font-family:var(--sans,system-ui,sans-serif);text-align:center;}
-  .ct>*{flex:0 0 auto;max-width:420px;width:100%;}
-  .ct-count{font-family:var(--mono,monospace);font-size:12px;letter-spacing:.12em;text-transform:uppercase;opacity:.6;}
-  .ct h2{margin:0;font-family:var(--display,sans-serif);font-size:30px;letter-spacing:.04em;font-weight:400;}
-  .ct p{margin:0;font-size:15px;line-height:1.5;opacity:.85;min-height:4.5em;}
-  .ct-art{position:relative;height:170px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;}
-  .ct-row{display:flex;align-items:center;justify-content:center;gap:8px;}
-  .ct-card{display:flex;flex-direction:column;gap:10px;padding:14px;border:1px solid rgba(128,128,128,.35);}
-  .ct-card i{font-style:normal;font-family:var(--mono,monospace);font-size:12px;opacity:.6;}
-  .ct-tab,.ct-field,.ct-btn{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;border:1px solid rgba(128,128,128,.4);font-size:14px;}
-  .ct-tab{width:52px;height:64px;font-family:var(--display,sans-serif);font-size:28px;}
-  .ct-tab.rest{color:#d4a640;}
-  .ct-tab.on{border-color:var(--red,#c0392b);background:color-mix(in srgb,var(--red,#c0392b) 22%,transparent);}
-  .ct-field{height:36px;padding:0 10px;}
-  .ct-btn{height:36px;padding:0 16px;border-color:var(--red,#c0392b);background:var(--red,#c0392b);}
-  .ct-btn.wide{align-self:center;min-width:200px;}
-  .ct-btn.ghost{background:transparent;}
-  .ct-bars{display:flex;align-items:flex-end;gap:8px;height:60px;}
-  .ct-bars i{width:22px;background:var(--red,#c0392b);transform-origin:bottom;animation:ct-grow .8s ease both;}
-  [data-ct=hit]{animation:ct-pulse 1.4s ease-out infinite;}
-  [data-ct=hit].pressed{transform:scale(.92);filter:brightness(1.4);}
-  .ct-cursor{position:absolute;left:0;top:0;width:22px;height:22px;pointer-events:none;transition:transform .9s cubic-bezier(.4,0,.2,1);filter:drop-shadow(0 2px 3px rgba(0,0,0,.7));}
-  .ct-nav{display:flex;gap:10px;justify-content:center;}
-  .ct button{min-height:44px;padding:0 20px;font:inherit;font-size:14px;cursor:pointer;border:1px solid rgba(128,128,128,.4);background:transparent;color:inherit;}
-  .ct button.ct-next{flex:1;background:var(--red,#c0392b);border-color:var(--red,#c0392b);}
-  .ct button.ct-skip{border:0;opacity:.7;text-decoration:underline;}
-  @keyframes ct-pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--red,#c0392b) 80%,transparent);}100%{box-shadow:0 0 0 14px transparent;}}
-  @keyframes ct-grow{from{transform:scaleY(0);}}
-  @media (prefers-reduced-motion:reduce){.ct *{animation:none!important;transition:none!important;}}`;
+  .ct-block{position:fixed;z-index:2147483000;background:rgba(2,6,12,.72);}
+  .ct-ring{position:fixed;z-index:2147483001;pointer-events:none;border:2px solid var(--red,#00d4ff);border-radius:8px;animation:ct-pulse 1.4s ease-out infinite;}
+  .ct-shield{position:fixed;z-index:2147483001;}
+  .ct-cursor{position:fixed;left:0;top:0;z-index:2147483003;width:28px;height:28px;pointer-events:none;transition:transform .9s cubic-bezier(.4,0,.2,1);filter:drop-shadow(0 3px 4px rgba(0,0,0,.8));}
+  .ct-card{position:fixed;z-index:2147483002;left:50%;transform:translateX(-50%);box-sizing:border-box;width:min(420px,calc(100vw - 24px));padding:16px;border-radius:12px;background:var(--surface-elevated,#0c1828);border:1px solid var(--red,#00d4ff);box-shadow:0 0 30px rgba(0,212,255,.25);color:var(--white,#e0faff);font-family:var(--sans,sans-serif);}
+  .ct-count{font-family:var(--mono,monospace);font-size:11px;letter-spacing:.12em;opacity:.65;}
+  .ct-card h2{margin:6px 0;font-family:var(--display,sans-serif);font-size:18px;font-weight:700;letter-spacing:.04em;color:var(--red,#00d4ff);}
+  .ct-card p{margin:0 0 12px;font-size:14px;line-height:1.5;}
+  .ct-nav{display:flex;gap:8px;align-items:center;}
+  .ct-card button{min-height:40px;padding:0 14px;font:inherit;font-size:14px;cursor:pointer;border-radius:8px;border:1px solid var(--border-subtle,#1a2a40);background:transparent;color:inherit;}
+  .ct-card button.ct-next{margin-left:auto;min-width:96px;background:var(--red,#00d4ff);border-color:var(--red,#00d4ff);color:var(--black,#050810);font-weight:700;}
+  .ct-card button.ct-skip{border:0;padding:0 4px;opacity:.7;text-decoration:underline;}
+  @keyframes ct-pulse{0%{box-shadow:0 0 0 0 rgba(0,212,255,.7);}100%{box-shadow:0 0 0 14px rgba(0,212,255,0);}}
+  @media (prefers-reduced-motion:reduce){.ct-ring,.ct-cursor{animation:none;transition:none;}}`;
 
-  const CURSOR = '<svg class="ct-cursor" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2l16 11h-7l4 8-3 1.500-4-8-6 5z" fill="#fff" stroke="#000"/></svg>';
+  const CURSOR = '<svg viewBox="0 0 24 24" width="28" height="28"><path d="M4 2l16 11h-7l4 8-3 1.5-4-8-6 5z" fill="#fff" stroke="#000"/></svg>';
 
   const storeKey = (key) => 'tc-tour-training-' + key;
-  function seen(key) {
-    try { return !!localStorage.getItem(storeKey(key)); } catch (e) { return false; }
+  // Går det inte att minnas (privat läge) visas turen inte automatiskt — annars loopar omdirigeringen.
+  function shouldShow(key) {
+    try {
+      if (localStorage.getItem(storeKey(key))) return false;
+      localStorage.setItem('tc-tour-probe', '1'); localStorage.removeItem('tc-tour-probe');
+      return true;
+    } catch (e) { return false; }
+  }
+  const requested = () => /[?&]tour=1(&|$)/.test(location.search);
+  const url = (key) => '/training/?tour=1&u=' + encodeURIComponent(key);
+  function markSeenFromUrl() {
+    const key = new URLSearchParams(location.search).get('u');
+    if (key) { try { localStorage.setItem(storeKey(key), '1'); } catch (e) { /* ok */ } }
   }
 
-  let root = null;
-  function start(opts = {}) {
-    if (root) return;
-    let index = 0;
-    let timers = [];
-    const stop = () => { timers.forEach(clearTimeout); timers = []; };
+  let running = false;
+  function run(steps = TRAINING_STEPS, onDone) {
+    if (running) return;
+    running = true;
+    let index = 0, clock = 0, aim = 0, shown = '';
 
+    const make = (cls, html) => { const n = document.createElement('div'); n.className = cls; if (html) n.innerHTML = html; document.body.append(n); return n; };
     const style = document.createElement('style');
     style.textContent = CSS;
-    root = document.createElement('div');
-    root.className = 'ct';
-    root.setAttribute('role', 'dialog');
-    root.setAttribute('aria-modal', 'true');
-    root.setAttribute('aria-label', 'Tour');
-    root.innerHTML = '<div class="ct-count"></div><h2></h2><div class="ct-art" aria-hidden="true"></div><p aria-live="polite"></p>'
-      + '<div class="ct-nav"><button type="button" class="ct-back">Back</button><button type="button" class="ct-next"></button></div>'
-      + '<div><button type="button" class="ct-skip">Skip tour</button></div>';
-    const q = (s) => root.querySelector(s);
+    document.head.append(style);
+    const blocks = [0, 1, 2, 3].map(() => make('ct-block'));
+    const shield = make('ct-shield');   // ligger över målet i steg där man bara ska titta
+    const ring = make('ct-ring');
+    const cursor = make('ct-cursor', CURSOR);
+    const card = make('ct-card', '<div class="ct-count"></div><h2></h2><p aria-live="polite"></p><div class="ct-nav"><button type="button" class="ct-skip">Skip tour</button><button type="button" class="ct-back">Back</button><button type="button" class="ct-next"></button></div>');
+    card.setAttribute('role', 'dialog');
+    card.setAttribute('aria-label', 'Tour');
+    const el = (s) => card.querySelector(s);
+    const target = () => (steps[index].target ? q(steps[index].target) : null);
+    const box = (n, x, y, width, height) => { n.style.cssText += `;left:${x}px;top:${y}px;width:${Math.max(0, width)}px;height:${Math.max(0, height)}px`; };
 
-    function finish() {
-      stop();
-      root.remove(); style.remove(); root = null;
-      if (opts.key) { try { localStorage.setItem(storeKey(opts.key), '1'); } catch (e) { /* visas igen, ok */ } }
-      if (opts.onDone) opts.onDone();
-    }
-
-    // Pekaren glider till målet, "klickar", och börjar om.
-    function play(art) {
-      const hit = art.querySelector('[data-ct="hit"]');
-      if (!hit) return;
-      art.insertAdjacentHTML('beforeend', CURSOR);
-      const cursor = art.querySelector('.ct-cursor');
-      const label = hit.textContent;
-      const at = (x, y) => { cursor.style.transform = `translate(${x}px,${y}px)`; };
-      const later = (ms, fn) => timers.push(setTimeout(fn, ms));
-      const loop = () => {
-        stop();
-        hit.textContent = label;
-        at(art.clientWidth - 30, art.clientHeight - 24);
-        later(350, () => {
-          const a = art.getBoundingClientRect(), h = hit.getBoundingClientRect();
-          at(h.left - a.left + h.width / 2, h.top - a.top + h.height / 2);
-        });
-        later(1350, () => hit.classList.add('pressed'));
-        later(1550, () => { hit.classList.remove('pressed'); if (hit.dataset.after) hit.textContent = hit.dataset.after; });
-        later(3200, loop);
-      };
-      loop();
+    // Följer målet: sidan ritas om vid klick, så elementet slås upp på nytt varje gång.
+    function place() {
+      const node = target();
+      const W = innerWidth, H = innerHeight;
+      ring.hidden = shield.hidden = cursor.hidden = !node;
+      let r = null;
+      if (node) {
+        const b = node.getBoundingClientRect(), pad = 5;
+        r = { x: b.left - pad, y: b.top - pad, w: b.width + pad * 2, h: b.height + pad * 2 };
+        box(ring, r.x, r.y, r.w, r.h);
+        box(shield, r.x, r.y, r.w, r.h);
+        shield.hidden = !!steps[index].click;
+        box(blocks[0], 0, 0, W, r.y);
+        box(blocks[1], 0, r.y + r.h, W, H - r.y - r.h);
+        box(blocks[2], 0, r.y, r.x, r.h);
+        box(blocks[3], r.x + r.w, r.y, W - r.x - r.w, r.h);
+        const at = `translate(${r.x + r.w / 2}px,${r.y + r.h / 2}px)`;
+        if (shown === 'aimed') cursor.style.transform = at;
+      } else {
+        box(blocks[0], 0, 0, W, H);
+        [1, 2, 3].forEach((i) => box(blocks[i], 0, 0, 0, 0));
+      }
+      const low = r && r.y + r.h / 2 > H / 2;
+      card.style.top = low ? '12px' : 'auto';
+      card.style.bottom = low ? 'auto' : '12px';
     }
 
     function show() {
-      stop();
-      const step = STEPS[index];
-      q('.ct-count').textContent = `${index + 1} / ${STEPS.length}`;
-      q('h2').textContent = step.title;
-      q('p').textContent = step.text;
-      const art = q('.ct-art');
-      art.innerHTML = step.art;   // statisk, egen markup — aldrig användardata
-      q('.ct-back').hidden = index === 0;
-      q('.ct-next').textContent = index === STEPS.length - 1 ? 'Start' : 'Next';
-      q('.ct-skip').hidden = index === STEPS.length - 1;
-      play(art);
+      const step = steps[index];
+      if (step.before) step.before();
+      const node = target();
+      if (node && node.scrollIntoView) node.scrollIntoView({ block: 'center', inline: 'center' });
+      el('.ct-count').textContent = `${index + 1} / ${steps.length}`;
+      el('h2').textContent = step.title;
+      el('p').textContent = step.text;
+      el('.ct-back').hidden = index === 0;
+      el('.ct-skip').hidden = index === steps.length - 1;
+      el('.ct-next').textContent = index === steps.length - 1 ? 'Start' : 'Next';
+      shown = '';
+      cursor.style.transform = `translate(${innerWidth - 40}px,${innerHeight - 40}px)`;
+      clearTimeout(aim);
+      aim = setTimeout(() => { shown = 'aimed'; place(); }, 350);
+      place();
     }
 
-    q('.ct-back').onclick = () => { index -= 1; show(); };
-    q('.ct-next').onclick = () => { if (index === STEPS.length - 1) return finish(); index += 1; show(); };
-    q('.ct-skip').onclick = finish;
-    root.addEventListener('keydown', (e) => { if (e.key === 'Escape') finish(); });
+    function go(next) {
+      if (next >= steps.length) return finish();
+      index = Math.max(0, next);
+      show();
+    }
 
-    document.head.append(style);
-    document.body.append(root);
+    function finish() {
+      running = false;
+      clearInterval(clock); clearTimeout(aim);
+      removeEventListener('resize', place);
+      removeEventListener('scroll', place, true);
+      document.removeEventListener('click', onClick, true);
+      document.removeEventListener('keydown', onKey, true);
+      [...blocks, shield, ring, cursor, card, style].forEach((n) => n.remove());
+      markSeenFromUrl();
+      if (onDone) onDone();
+    }
+
+    // Klick på det belysta elementet (klickstegen) → vidare när sidan hunnit rita om.
+    function onClick(e) {
+      const step = steps[index];
+      const node = target();
+      if (step.click && node && node.contains(e.target)) {
+        const at = index;
+        setTimeout(() => { if (running && index === at) go(at + 1); }, 900);
+      }
+    }
+    // Tangentbordet får inte nå förbi spärren (t.ex. Log out).
+    function onKey(e) {
+      if (e.key === 'Escape') return finish();
+      if (!card.contains(e.target)) { e.preventDefault(); e.stopPropagation(); el('.ct-next').focus(); }
+    }
+
+    el('.ct-back').onclick = () => go(index - 1);
+    el('.ct-skip').onclick = finish;
+    el('.ct-next').onclick = () => {
+      const node = target();
+      if (steps[index].click && node) node.click();   // onClick för stegen vidare
+      else go(index + 1);
+    };
+    document.addEventListener('click', onClick, true);
+    document.addEventListener('keydown', onKey, true);
+    addEventListener('resize', place);
+    addEventListener('scroll', place, true);
+    clock = setInterval(place, 250);
     show();
-    q('.ct-next').focus();
+    el('.ct-next').focus();
   }
 
-  window.ChainTour = { start, seen };
-
-  if (/[?&]tour=1(&|$)/.test(location.search)) {
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => start());
-    else start();
-  }
+  window.ChainTour = { requested, shouldShow, url, run, steps: TRAINING_STEPS };
 })();
