@@ -126,6 +126,12 @@ html, body { margin: 0; background: #050505; }
 .tc-acct-val { float: right; color: rgba(242,238,230,.6); }
 .tc-acct-confirm { margin: 6px 0 0; padding: 12px; border-radius: 12px; background: rgba(255,171,156,.08); box-shadow: inset 0 0 0 1px rgba(255,171,156,.3); font-size: 13px; line-height: 1.45; display: flex; flex-direction: column; gap: 8px; }
 .tc-acct-confirm[hidden] { display: none; }
+.tc-acct-cheat { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 12px; font-size: 13px; }
+.tc-acct-cheat[hidden] { display: none; }
+.tc-acct-cheat input { flex: 1; min-width: 0; height: 36px; padding: 0 10px; border: 0; border-radius: 10px; background: rgba(255,255,255,.08); color: #f2eee6; font: inherit; font-size: 16px; }
+.tc-acct-cheat button { height: 36px; padding: 0 12px; border: 0; border-radius: 10px; background: rgba(255,255,255,.14); color: #f2eee6; font: inherit; cursor: pointer; }
+.tc-acct-cheat p { margin: 0; width: 100%; }
+.tc-acct-cheat p:empty { display: none; }
 .tc-acct-confirm p { margin: 0; }
 .tc-acct-danger { height: 44px; border: 0; border-radius: 10px; background: #ffab9c; color: #2a0d07; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
 .tc-acct-danger:disabled { opacity: .6; }

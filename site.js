@@ -399,6 +399,26 @@
     renderSettings();
   }
 
+  // 3.109.0: "Cheat code" — dolda testfunktioner. Koden kontrolleras ENBART på servern (cheat_unlock,
+  // hash i databasen; repot är publikt). Kontrakt mot Basketly: TC.cheat() → boolean, händelsen 'tc:cheat'
+  // ({ detail: { on } }) vid ändring, och public.has_cheat() i databasen för spärrar.
+  let cheatOn = false;
+  const CHEAT_MSG = { wrong: 'Wrong code.', wait: 'Too many attempts. Try again later.', full: 'All test spots are taken.' };
+  function paintCheat() {
+    if (!acctEl) return;
+    const row = acctEl.querySelector('[data-acct="cheat"]');
+    if (!row) return;
+    const v = document.createElement('span');
+    v.className = 'tc-acct-val'; v.textContent = cheatOn ? 'On' : 'Off';
+    row.replaceChildren('Cheat code', v);
+  }
+  function setCheat(on) {
+    const changed = on !== cheatOn;
+    cheatOn = on;
+    paintCheat();
+    if (changed) window.dispatchEvent(new CustomEvent('tc:cheat', { detail: { on } }));
+  }
+
   function mountAccount(email) {
     if (acctEl) acctEl.remove();
     const el = document.createElement('div');
@@ -427,10 +447,31 @@
     }
     const settingsBox = document.createElement('div');
     settingsBox.className = 'tc-acct-settings';
+    const cheatForm = document.createElement('form');
+    cheatForm.className = 'tc-acct-cheat'; cheatForm.hidden = true;
+    const code = document.createElement('input');
+    code.type = 'password'; code.autocomplete = 'off'; code.setAttribute('aria-label', 'Cheat code'); code.required = true;
+    const go = document.createElement('button');
+    go.type = 'submit'; go.textContent = 'Unlock';
+    const cheatNote = document.createElement('p');
+    cheatNote.setAttribute('role', 'status');
+    cheatForm.append(code, go, cheatNote);
+    cheatForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      go.disabled = true; cheatNote.textContent = '';
+      try {
+        const { data, error } = await sb.rpc('cheat_unlock', { p_code: code.value });
+        if (error) throw error;
+        if (data === 'ok') { code.value = ''; cheatForm.hidden = true; setCheat(true); }
+        else cheatNote.textContent = CHEAT_MSG[data] || 'Not available.';
+      } catch (err) { console.warn('[account] cheat_unlock:', err); cheatNote.textContent = 'Not available right now.'; }
+      go.disabled = false;
+    });
     // 3.108.0: feedback = mejl till samma officiella adress; ämnet säger vilken sida.
     const page = { diet: 'Diet', evosuite: 'Games', misc: 'Misc' }[location.pathname.split('/')[1]] || 'Website';
     menu.append(item('button', 'Profile', { 'data-acct': 'profile' }), settingsBox,
       item('a', 'Send feedback', { href: `mailto:${ACCESS_REQUEST_TO}?subject=${encodeURIComponent('Feedback: ' + page)}` }),
+      item('button', 'Cheat code', { 'data-acct': 'cheat' }), cheatForm,
       item('button', 'Sign out', { 'data-acct': 'out' }), item('button', 'Sign out everywhere', { 'data-acct': 'ask' }));
     const confirm = document.createElement('div');
     confirm.className = 'tc-acct-confirm'; confirm.hidden = true;
@@ -451,6 +492,11 @@
       if (act === 'profile') openProfile();
       else if (act === 'ask') { warn.textContent = WARN_TEXT; confirm.hidden = false; yes.focus(); }
       else if (act === 'cancel') { confirm.hidden = true; }
+      else if (act === 'cheat') {
+        if (!cheatOn) { cheatForm.hidden = !cheatForm.hidden; if (!cheatForm.hidden) code.focus(); return; }
+        try { const { error } = await sb.rpc('cheat_lock'); if (!error) setCheat(false); }   // På → klick stänger av
+        catch (err) { console.warn('[account] cheat_lock:', err); }
+      }
       else if (act.startsWith('set-')) {
         const s = acctSettings;
         if (!s) return;
@@ -497,6 +543,8 @@
     acctEmail = email;
     profile = readProfileCache(email) || { name: '', avatar: null };
     paintAccount();
+    paintCheat();
+    Promise.resolve(sb.rpc('has_cheat')).then(({ data }) => { if (acctEl === el) setCheat(data === true); }).catch(() => {});
     // färsk profil från servern (cachen visas under tiden)
     fetchProfile().then((p) => {
       if (!p || acctEl !== el) return;
@@ -506,5 +554,5 @@
   }
   function unmountAccount() { if (acctEl) { acctEl.remove(); acctEl = null; } }
 
-  window.TC = { sb, Auth, SECTIONS, seedParticles, mqMobile, account, mountAccount, unmountAccount, openProfile, accountSettings };
+  window.TC = { sb, Auth, SECTIONS, seedParticles, mqMobile, account, mountAccount, unmountAccount, openProfile, accountSettings, cheat: () => cheatOn };
 })();
