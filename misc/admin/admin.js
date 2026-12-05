@@ -6,6 +6,7 @@
    servern svarar "not authorized" till alla utom ADMIN_EMAIL (MK1\SQL_ADMIN_ACCESS.sql).
    ========================================================================= */
 (() => {
+  // 3.113.1: klass-/id-prefixet är mg-, ALDRIG ad- (annonsblockerare döljer .ad-* som reklam).
   'use strict';
   if (!window.TC) return;
   const ADMIN_EMAIL = 'niklgron@gmail.com';   // samma som DEMO_EMAIL i landing.js och misc.js
@@ -38,13 +39,13 @@
 
   function updateBar() {
     const n = dirtyUsers().length;
-    const save = $('ad-save');
+    const save = $('mg-save');
     save.disabled = saving || n === 0;
     save.textContent = saving ? 'Saving…' : n ? `Save changes (${n})` : 'Save changes';
   }
 
   function render() {
-    const list = $('ad-list');
+    const list = $('mg-list');
     list.textContent = '';
     const editable = sections.filter((s) => !s.open_to_all);
     const open = sections.filter((s) => s.open_to_all).map((s) => nameOf(s.id));
@@ -53,24 +54,24 @@
 
     for (const u of users) {
       const row = document.createElement('div');
-      row.className = 'ad-row';
+      row.className = 'mg-row';
       row.toggleAttribute('data-dirty', !sameSet(u.orig, u.cur));
 
       const who = document.createElement('div');
-      who.className = 'ad-who';
+      who.className = 'mg-who';
       const email = document.createElement('span');
-      email.className = 'ad-email';
+      email.className = 'mg-email';
       email.textContent = u.email || u.id;
       const meta = document.createElement('span');
-      meta.className = 'ad-meta';
+      meta.className = 'mg-meta';
       meta.textContent = `Joined ${day(u.created_at)} · Last sign-in ${day(u.last_sign_in_at)}`;
       who.append(email, meta);
 
       const chips = document.createElement('div');
-      chips.className = 'ad-chips';
+      chips.className = 'mg-chips';
       for (const s of editable) {
         const label = document.createElement('label');
-        label.className = 'ad-chip';
+        label.className = 'mg-chip';
         const box = document.createElement('input');
         box.type = 'checkbox';
         box.checked = u.cur.has(s.id);
@@ -81,7 +82,7 @@
         box.addEventListener('change', () => {
           if (box.checked) u.cur.add(s.id); else u.cur.delete(s.id);
           row.toggleAttribute('data-dirty', !sameSet(u.orig, u.cur));
-          msg($('ad-status'), '');
+          msg($('mg-status'), '');
           updateBar();
         });
         label.append(box, document.createTextNode(nameOf(s.id)));
@@ -90,14 +91,14 @@
       row.append(who, chips);
       list.append(row);
     }
-    $('ad-bar').hidden = users.length === 0;
+    $('mg-bar').hidden = users.length === 0;
     updateBar();
   }
 
   async function load() {
     const { data, error } = await sb.rpc('admin_list_access');
     if (error || !data) {
-      msg($('ad-load'), `Couldn't load accounts. ${errText(error)}`, 'err');
+      msg($('mg-load'), `Couldn't load accounts. ${errText(error)}`, 'err');
       users = [];
       render();
       return false;
@@ -109,7 +110,7 @@
       id: u.id, email: u.email, created_at: u.created_at, last_sign_in_at: u.last_sign_in_at,
       orig: (u.sections || []).slice(), cur: new Set(u.sections || []),
     }));
-    msg($('ad-load'), users.length ? '' : 'No accounts.');
+    msg($('mg-load'), users.length ? '' : 'No accounts.');
     render();
     return true;
   }
@@ -130,8 +131,8 @@
     saving = false;
     // Läs alltid om: det som visas ska vara det som ligger i databasen.
     const ok = await load();
-    if (failed.length) msg($('ad-status'), `Not saved — ${failed.join(' ')}${ok ? ' The list has been reloaded.' : ''}`, 'err');
-    else msg($('ad-status'), `Saved ${todo.length} account${todo.length === 1 ? '' : 's'}.`, 'ok');
+    if (failed.length) msg($('mg-status'), `Not saved — ${failed.join(' ')}${ok ? ' The list has been reloaded.' : ''}`, 'err');
+    else msg($('mg-status'), `Saved ${todo.length} account${todo.length === 1 ? '' : 's'}.`, 'ok');
   }
 
   // 3.110.0: Basketly-översikt (bara läsning). RPC:n ägs av Basketly (deras sql/21); servern nekar alla utom adminkontot.
@@ -148,21 +149,21 @@
     return v ? String(v) : '';
   };
   function card(title, lines) {
-    const row = node('div', 'ad-row');
-    const who = node('div', 'ad-who');
-    who.append(node('span', 'ad-email', title), ...lines.filter(Boolean).map((l) => node('span', 'ad-meta', l)));
+    const row = node('div', 'mg-row');
+    const who = node('div', 'mg-who');
+    who.append(node('span', 'mg-email', title), ...lines.filter(Boolean).map((l) => node('span', 'mg-meta', l)));
     row.append(who);
     return row;
   }
 
   async function loadBasketly() {
-    const status = $('ad-bk-load');
+    const status = $('mg-bk-load');
     const { data, error } = await sb.rpc('basketly_admin_overview');
     if (error || !data) { msg(status, `Couldn't load Basketly data. ${errText(error || 'No data')}`, 'err'); return; }
     const households = data.households || [];
     const ica = data.ica_contrib || [];
     msg(status, `${households.length} household${households.length === 1 ? '' : 's'} · ${data.live_fetches_24h ?? 0} live fetches last 24 h`);
-    $('ad-bk-list').replaceChildren(
+    $('mg-bk-list').replaceChildren(
       ...households.map((h) => card(h.name || 'Unnamed household', [
         show(h.members),
         [h.chain, h.store_id].filter(Boolean).join(' · '),
@@ -178,7 +179,7 @@
   window.addEventListener('tc:ready', (e) => {
     me = ((e.detail && e.detail.email) || '').toLowerCase();
     if (me !== ADMIN_EMAIL) { location.replace('/misc/'); return; }
-    $('ad-save').addEventListener('click', save);
+    $('mg-save').addEventListener('click', save);
     window.addEventListener('beforeunload', (ev) => {
       if (dirtyUsers().length) { ev.preventDefault(); ev.returnValue = ''; }
     });
