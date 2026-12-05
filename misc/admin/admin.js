@@ -17,10 +17,13 @@
   let sections = [];   // [{ id, open_to_all }] i SECTIONS-ordning
   let users = [];      // [{ id, email, created_at, last_sign_in_at, orig: string[], cur: Set }]
   let saving = false;
-  let sortBy = 'email';   // 'email' (serverns ordning) | 'login' (senast inloggad överst, 'never' sist)
+  let sortBy = 'email';   // 'email' (serverns ordning) | 'login' | 'visit' (nyast överst, saknas sist)
 
-  const sorted = () => (sortBy === 'login'
-    ? users.slice().sort((a, b) => (Date.parse(b.last_sign_in_at) || 0) - (Date.parse(a.last_sign_in_at) || 0))
+  const time = (iso) => Date.parse(iso) || 0;
+  const lastVisit = (u) => Math.max(0, ...Object.values(u.visits).map(time));
+  const sortKey = { login: (u) => time(u.last_sign_in_at), visit: lastVisit };
+  const sorted = () => (sortKey[sortBy]
+    ? users.slice().sort((a, b) => sortKey[sortBy](b) - sortKey[sortBy](a))
     : users);
 
   const sameSet = (a, set) => a.length === set.size && a.every((s) => set.has(s));
@@ -29,14 +32,17 @@
   const day = (iso) => (iso ? iso.slice(0, 10) : 'never');
 
   // 3.113.2: lokalt datum + antal kalenderdagar sedan dess.
-  function dayAgo(iso) {
-    if (!iso) return 'never';
-    const then = new Date(iso);
+  function agoText(iso) {
     const midnight = (d) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
-    const n = Math.max(0, Math.round((midnight(new Date()) - midnight(then)) / 86400000));
-    const ago = n === 0 ? 'today' : `${n} day${n === 1 ? '' : 's'} ago`;
-    return `${then.toLocaleDateString('sv-SE')} (${ago})`;
+    const n = Math.max(0, Math.round((midnight(new Date()) - midnight(new Date(iso))) / 86400000));
+    return n === 0 ? 'today' : `${n} day${n === 1 ? '' : 's'} ago`;
   }
+  const dayAgo = (iso) => (iso ? `${new Date(iso).toLocaleDateString('sv-SE')} (${agoText(iso)})` : 'never');
+  // 3.115.0: "Last seen: Diet today · Training 3 days ago", nyast först. Inga besök → ingen rad.
+  const seenText = (visits) => Object.entries(visits)
+    .sort((a, b) => Date.parse(b[1]) - Date.parse(a[1]))
+    .map(([id, iso]) => `${nameOf(id)} ${agoText(iso)}`)
+    .join(' · ');
 
   function msg(el, text, kind) {
     el.textContent = text || '';
@@ -82,6 +88,8 @@
       meta.className = 'mg-meta';
       meta.textContent = `Joined ${day(u.created_at)} · Last sign-in ${dayAgo(u.last_sign_in_at)}`;
       who.append(email, meta);
+      const seen = seenText(u.visits);
+      if (seen) who.append(node('span', 'mg-meta', `Last seen: ${seen}`));
 
       const chips = document.createElement('div');
       chips.className = 'mg-chips';
@@ -124,7 +132,7 @@
     sections = (data.sections || []).slice().sort((a, b) => rank(a.id) - rank(b.id));
     users = (data.users || []).map((u) => ({
       id: u.id, email: u.email, created_at: u.created_at, last_sign_in_at: u.last_sign_in_at,
-      orig: (u.sections || []).slice(), cur: new Set(u.sections || []),
+      orig: (u.sections || []).slice(), cur: new Set(u.sections || []), visits: u.visits || {},
     }));
     msg($('mg-load'), users.length ? '' : 'No accounts.');
     render();

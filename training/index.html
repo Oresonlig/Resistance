@@ -4631,6 +4631,8 @@ async function handleSession(session){
     initTheme();
     const hv=document.getElementById('headerVersion');if(hv)hv.textContent=APP_VERSION+appShellSuffix();
     markClientSeen();
+    // 3.115.0 — senaste besök (adminsidan); fel sväljs.
+    try{ window.sb.rpc('log_visit', { p_section: 'training' }).then(()=>{}, ()=>{}); }catch(e){}
     refreshAccountAvatar();   // 3.106.0 — Account-ikonens bild
     // PM12: varna om Private Browsing efter app-shell renderats
     if(detectStorageQuotaIssue()) showPrivateModeBanner();
@@ -5433,7 +5435,7 @@ function getSessionName(passId){
 
 // ── APP VERSION ──────────────────────────────────────────────
 // Bump on substantive changes. Used for debugging + future migrations.
-const APP_VERSION = '3.114.0';
+const APP_VERSION = '3.115.0';
 // Track time when last successful cloud sync completed (read), and
 // time of last successful push (write). Used in Data view sync status.
 let lastSyncRead = 0;

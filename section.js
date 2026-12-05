@@ -57,6 +57,8 @@
     document.querySelectorAll('[data-bind="desc"]').forEach((el) => { el.textContent = SECTIONS[key].desc; });
     root.removeAttribute('data-checking');
     seedParticles();
+    // 3.115.0: senaste besök (adminsidan). Får aldrig störa sidan: fel sväljs.
+    try { window.TC.sb.rpc('log_visit', { p_section: key }).then(() => {}, () => {}); } catch (e) { /* ignorera */ }
     // 3.98.0: sidans egen kod (t.ex. /evosuite/evosuite.js) startar först när åtkomsten är bekräftad.
     window.dispatchEvent(new CustomEvent('tc:ready', { detail: { email: user.email } }));
   })();
