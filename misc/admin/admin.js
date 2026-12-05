@@ -17,6 +17,11 @@
   let sections = [];   // [{ id, open_to_all }] i SECTIONS-ordning
   let users = [];      // [{ id, email, created_at, last_sign_in_at, orig: string[], cur: Set }]
   let saving = false;
+  let sortBy = 'email';   // 'email' (serverns ordning) | 'login' (senast inloggad överst, 'never' sist)
+
+  const sorted = () => (sortBy === 'login'
+    ? users.slice().sort((a, b) => (Date.parse(b.last_sign_in_at) || 0) - (Date.parse(a.last_sign_in_at) || 0))
+    : users);
 
   const sameSet = (a, set) => a.length === set.size && a.every((s) => set.has(s));
   const dirtyUsers = () => users.filter((u) => !sameSet(u.orig, u.cur));
@@ -62,7 +67,8 @@
     document.querySelector('[data-bind="open"]').textContent =
       open.length ? `${open.join(', ')}: open to every account.` : '';
 
-    for (const u of users) {
+    $('mg-sort').hidden = users.length === 0;
+    for (const u of sorted()) {
       const row = document.createElement('div');
       row.className = 'mg-row';
       row.toggleAttribute('data-dirty', !sameSet(u.orig, u.cur));
@@ -190,6 +196,8 @@
     me = ((e.detail && e.detail.email) || '').toLowerCase();
     if (me !== ADMIN_EMAIL) { location.replace('/misc/'); return; }
     $('mg-save').addEventListener('click', save);
+    // Osparade kryss ligger i users[].cur och överlever omsorteringen.
+    $('mg-sort').addEventListener('change', (ev) => { sortBy = ev.target.value; render(); });
     window.addEventListener('beforeunload', (ev) => {
       if (dirtyUsers().length) { ev.preventDefault(); ev.returnValue = ''; }
     });
