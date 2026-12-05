@@ -23,6 +23,16 @@
   const nameOf = (id) => (SECTIONS[id] ? SECTIONS[id].name : id);
   const day = (iso) => (iso ? iso.slice(0, 10) : 'never');
 
+  // 3.113.2: lokalt datum + antal kalenderdagar sedan dess.
+  function dayAgo(iso) {
+    if (!iso) return 'never';
+    const then = new Date(iso);
+    const midnight = (d) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+    const n = Math.max(0, Math.round((midnight(new Date()) - midnight(then)) / 86400000));
+    const ago = n === 0 ? 'today' : `${n} day${n === 1 ? '' : 's'} ago`;
+    return `${then.toLocaleDateString('sv-SE')} (${ago})`;
+  }
+
   function msg(el, text, kind) {
     el.textContent = text || '';
     if (kind) el.dataset.kind = kind; else delete el.dataset.kind;
@@ -64,7 +74,7 @@
       email.textContent = u.email || u.id;
       const meta = document.createElement('span');
       meta.className = 'mg-meta';
-      meta.textContent = `Joined ${day(u.created_at)} · Last sign-in ${day(u.last_sign_in_at)}`;
+      meta.textContent = `Joined ${day(u.created_at)} · Last sign-in ${dayAgo(u.last_sign_in_at)}`;
       who.append(email, meta);
 
       const chips = document.createElement('div');
