@@ -20,7 +20,8 @@
   let sortBy = 'email';   // 'email' (serverns ordning) | 'login' | 'visit' (nyast överst, saknas sist)
 
   const time = (iso) => Date.parse(iso) || 0;
-  const lastVisit = (u) => Math.max(0, ...Object.values(u.visits).map(time));
+  // Inloggningen räknas också: konton utan loggat besök hamnade annars kvar i A–Z-ordning.
+  const lastVisit = (u) => Math.max(time(u.last_sign_in_at), ...Object.values(u.visits).map(time));
   const sortKey = { login: (u) => time(u.last_sign_in_at), visit: lastVisit };
   const sorted = () => (sortKey[sortBy]
     ? users.slice().sort((a, b) => sortKey[sortBy](b) - sortKey[sortBy](a))
